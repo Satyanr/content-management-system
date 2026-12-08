@@ -1,11 +1,14 @@
 import { MetadataPool } from './vendor/studio-playback-renderer.js';
-// Only unknown Auto durations need a probe. Limit simultaneous local decoder probes to two.
+// Resolve Auto durations against the verified local video. Only two probes run at once.
 export class PlayerMetadataQueue {
-    constructor({ onResult, factory = options => new MetadataPool(options) }) { Object.assign(this, { onResult, factory }); this.pending = []; this.active = new Set(); this.dead = false; }
+    constructor({ onResult, resolveAuto = false, factory = options => new MetadataPool(options) }) { Object.assign(this, { onResult, resolveAuto, factory }); this.pending = []; this.active = new Set(); this.dead = false; }
     load(manifest) {
         const seen = new Set();
         for (const page of manifest.pages) for (const zone of page.zones) for (const item of zone.items) {
-            if (item.type === 'video' && item.available && !item.duration && !item.knownDuration && !seen.has(item.src)) { seen.add(item.src); this.pending.push(item); }
+            if (item.type === 'video' && item.available && !item.duration && (this.resolveAuto || !item.knownDuration) && !seen.has(item.src)) {
+                seen.add(item.src);
+                this.pending.push({ ...item, knownDuration: null });
+            }
         }
         this.drain();
     }

@@ -30,7 +30,9 @@ npm.cmd run pack      # unpacked executable
 npm.cmd run dist      # NSIS x64 installer, no publishing
 ```
 
-Installer: `dist/CMS-Signage-Player-2.0.1-x64-Setup.exe`. Build is unsigned unless your own valid signing certificate is configured. Installer/uninstaller, Start Menu entry and optional desktop shortcut settings are configured via electron-builder. Desktop shortcut is off by default. User data remains across upgrades and uninstall.
+Installer: `dist/CMS-Signage-Player-2.0.2-x64-Setup.exe`. Build is unsigned unless your own valid signing certificate is configured. Installer/uninstaller, Start Menu entry and optional desktop shortcut settings are configured via electron-builder. Desktop shortcut is off by default. User data remains across upgrades and uninstall.
+
+During a content update, the Player keeps showing the active playlist while it downloads, verifies and confirms the full replacement package. A content-timed page plays each visible Window's sequence once and advances after all Windows finish. Video items in Auto mode use the duration of the verified local video.
 
 Version 2.0.0 requests Player API v2 for always-on primary Playlists, persistent/temporary schedule switching, per-item play limits, durable counters and Proof of Play uploads. Old v1 cached manifests remain supported; v1 API semantics stay unchanged. Update CMS and Player together. Media zoom/pan/fit uses the same shared Studio renderer. See [always-on and Proof of Play guide](../../docs/always-on-playlist-proof-of-play.md) and [UI transform guide](../../docs/ui-simplification-beginner-guide.md).
 

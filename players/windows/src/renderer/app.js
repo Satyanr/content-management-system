@@ -16,15 +16,18 @@ async function play(next) {
     if (next.key === key) {if(next.schemaVersion===2 && !layout)void reportApplied(next);return;}
     key = next.key; pool?.destroy();await engine?.destroy();renderer?.destroy();pool=engine=renderer=null;layout = next.layout;
     $('idle').hidden = !!layout; $('canvas').hidden = !layout;
-    $('idle-title').textContent = ({ idle: 'Belum ada konten', playing:'Memutar Playlist', expired: 'Offline schedule expired', no_schedule: 'No scheduled content', no_package: 'Belum ada konten', clock_unavailable: 'Waiting for server time', reactivation_required: 'Device activation required' })[next.state] ?? 'Ready to connect';
+    $('idle-title').textContent = ({ idle: 'Belum ada konten', downloading:'Mengunduh playlist', playing:'Memutar Playlist', expired: 'Offline schedule expired', no_schedule: 'No scheduled content', no_package: 'Belum ada konten', clock_unavailable: 'Waiting for server time', reactivation_required: 'Device activation required' })[next.state] ?? 'Ready to connect';
     if (!layout) {if(next.schemaVersion===2)void reportApplied(next);return;}
     $('canvas').style.setProperty('--canvas-ratio', layout.width / layout.height);
-    renderer = new PlaybackRenderer($('canvas'), { restartOnCycle: next.schemaVersion===2, onError: src => engine?.setMetadata(src, { status: 'error' }), onBlocked: () => { $('connection').textContent = 'AUDIO BLOCKED — open settings and toggle mute'; } });
-    const Engine=next.schemaVersion===2 ? DevicePlayback : PlaybackEngine;
-    engine = new Engine(layout, {bridge:window.player,ready:zone=>{const entry=renderer?.entries.get(zone),node=entry?.node;return entry?.failed ? 'error' : !node ? false : node.tagName==='VIDEO' ? videoReady(entry) : node.complete && node.naturalWidth>0;},onChange: snapshot => {renderer?.render(snapshot, { width: layout.width, height: layout.height, muted: state.settings.muted, volume: state.settings.volume, audioVersion });if(next.schemaVersion===2 && reportedKey!==key+'/'+latestPlayback.revision && (snapshot.quotaEmpty || snapshot.windows.some(w=>{const e=renderer?.entries.get(w.zone.id),n=e?.node;return !e?.failed && (n?.tagName==='VIDEO'?n.readyState>=3&&!n.paused:n?.complete&&n?.naturalWidth>0);}))){void reportApplied(latestPlayback);}} });
-    pool = new PlayerMetadataQueue({ onResult: (src, info) => engine?.setMetadata(src, info) });
+    const nativeVideo = next.schemaVersion===2;
+    renderer = new PlaybackRenderer($('canvas'), { restartOnCycle: nativeVideo, nativeVideo, onError: src => engine?.setMetadata(src, { status: 'error' }), onBlocked: () => { $('connection').textContent = 'AUDIO BLOCKED — open settings and toggle mute'; } });
+    const Engine=nativeVideo ? DevicePlayback : PlaybackEngine;
+    engine = new Engine(layout, {bridge:window.player,nativeVideo,ready:zone=>{const entry=renderer?.entries.get(zone),node=entry?.node;return entry?.failed ? 'error' : !node ? false : node.tagName==='VIDEO' ? videoReady(entry) : node.complete && node.naturalWidth>0;},onChange: snapshot => {renderer?.render(snapshot, { width: layout.width, height: layout.height, muted: state.settings.muted, volume: state.settings.volume, audioVersion });if(nativeVideo && reportedKey!==key+'/'+latestPlayback.revision && (snapshot.quotaEmpty || snapshot.windows.some(w=>{const e=renderer?.entries.get(w.zone.id),n=e?.node;return !e?.failed && (n?.tagName==='VIDEO'?n.readyState>=3&&!n.paused:n?.complete&&n?.naturalWidth>0);}))){void reportApplied(latestPlayback);}} });
+    pool = new PlayerMetadataQueue({ resolveAuto: nativeVideo, onResult: (src, info) => engine?.setMetadata(src, info) });
     pool.load(engine.manifest);
-    if (next.schemaVersion!==2 && engine.manifest.totalDuration) engine.seek(Math.max(0, (next.utc - Date.parse(next.startUtc)) / 1000) % engine.manifest.totalDuration);
+    if (!nativeVideo && engine.manifest.totalDuration && layout.pages.every(page => page.durationMode !== 'content')) {
+        engine.seek(Math.max(0, (next.utc - Date.parse(next.startUtc)) / 1000) % engine.manifest.totalDuration);
+    }
     engine.play();
 }
 function update(next) {
@@ -36,7 +39,7 @@ function update(next) {
     $('connection').hidden = !!next.playback.layout;
     $('connection').textContent = `${next.online ? 'ONLINE' : 'OFFLINE'} · ${next.playback.state.replaceAll('_', ' ').toUpperCase()}`;
     playQueue=playQueue.then(()=>play(next.playback)).catch(()=>{key=null;$('connection').hidden=false;$('connection').textContent='PLAYBACK LEDGER ERROR - playback paused';});
-    const rows = { Device: next.deviceId ?? 'Not paired', CMS: next.cmsUrl || 'Not configured', Connection: next.online ? 'Online' : 'Offline', Schedule: next.playback.schedule?.name ?? 'None', Playlist: next.playback.layout?.name ?? 'None', Revision: next.revision ?? 'None', 'Last successful sync': next.lastSync ?? 'Never', 'Cache size': (next.cacheBytes / 1024 ** 2).toFixed(1) + ' MiB', Version: next.version, 'Last error': next.lastError ?? 'None' };
+    const rows = { Device: next.deviceId ?? 'Not paired', CMS: next.cmsUrl || 'Not configured', Connection: next.online ? 'Online' : 'Offline', Schedule: next.playback.schedule?.name ?? 'None', Playlist: next.playback.layout?.name ?? 'None', Revision: next.revision ?? 'None', Update: next.syncingContent ? 'Downloading and verifying playlist' : 'Idle', 'Last successful sync': next.lastSync ?? 'Never', 'Cache size': (next.cacheBytes / 1024 ** 2).toFixed(1) + ' MiB', Version: next.version, 'Last error': next.lastError ?? 'None' };
     $('status').replaceChildren(...Object.entries(rows).flatMap(([name, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; dd.textContent = value; return [dt, dd]; }));
     $('unlock-form').hidden = next.operatorUnlocked; $('settings-form').hidden = !next.operatorUnlocked;
     for (const id of ['sync', 'restart', 'repair']) $(id).disabled = !next.operatorUnlocked;

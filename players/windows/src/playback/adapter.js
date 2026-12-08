@@ -1,7 +1,8 @@
 export function adaptPlaylist(layout, media) {
     const assets = new Map(media.map(asset => [asset.id, asset]));
     return { id: layout.id, name: layout.name, width: layout.width, height: layout.height, background: layout.background,
-        pages: layout.pages.map(page => ({ id: page.id, name: page.name, sort_order: page.sort_order, duration: page.duration, background: page.background,
+        pages: layout.pages.map(page => ({ id: page.id, name: page.name, sort_order: page.sort_order, duration: page.duration,
+            ...(page.durationMode === 'content' ? { durationMode: 'content' } : {}), background: page.background,
             zones: page.zones.map(zone => ({ id: zone.id, name: zone.name, x: zone.x, y: zone.y, width: zone.width, height: zone.height, z_index: zone.z_index,
                 visible: zone.visible, fit_mode: zone.fit_mode, items: zone.items.map(item => {
                     const asset = assets.get(item.mediaId);

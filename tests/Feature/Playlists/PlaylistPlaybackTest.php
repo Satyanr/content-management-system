@@ -83,10 +83,15 @@ test('new image items default to ten seconds and videos to null Auto', function 
     }
 });
 
-test('manifest orders pages windows items and supplies known Auto durations and protected URLs', function () {
-    $this->page->zones()->create(['name' => 'Back', 'width' => 100, 'height' => 100, 'z_index' => -2, 'is_visible' => false]);
+test('manifest uses the longest visible window sequence and supplies known Auto durations and protected URLs', function () {
+    $hidden = $this->page->zones()->create(['name' => 'Back', 'width' => 100, 'height' => 100, 'z_index' => -2, 'is_visible' => false]);
+    $hidden->items()->create(['media_asset_id' => $this->image->id, 'duration_seconds' => 60]);
+    $shorter = $this->page->zones()->create(['name' => 'Side', 'width' => 100, 'height' => 100, 'z_index' => 2]);
+    $shorter->items()->create(['media_asset_id' => $this->image->id, 'duration_seconds' => 18]);
     $manifest = app(PlaylistPlayback::class)->manifest($this->playlist->id);
-    expect($manifest['totalDuration'])->toBe(35);
+    expect($manifest['totalDuration'])->toBe(23);
+    expect($manifest['pages'][0]['durationMode'])->toBe('content');
+    expect(array_column($manifest['pages'], 'duration'))->toBe([22, 1]);
     expect(array_column($manifest['pages'], 'id'))->toBe([$this->page->id, $this->second->id]);
     expect($manifest['pages'][0]['background'])->toBe('#112233');
     expect($manifest['pages'][0]['zones'][0]['visible'])->toBeFalse();

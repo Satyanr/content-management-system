@@ -35,17 +35,23 @@ export async function download(api, store, asset, revision, signal) {
     await rename(partial, final);
 }
 export class SyncManager {
-    constructor({ api, store, publicId, clock, onPackage = () => {}, onState = () => {} }) { Object.assign(this, { api, store, publicId, clock, onPackage, onState }); this.active = null; this.etag = null; this.busy = false; }
+    constructor({ api, store, publicId, clock, onPackage = () => {}, onState = () => {} }) { Object.assign(this, { api, store, publicId, clock, onPackage, onState }); this.active = null; this.previous = null; this.etag = null; this.busy = false; }
     cancel() { this.controller?.abort(); }
     async sync() {
         if (this.busy) return;
         this.busy = true; this.controller = new AbortController(); const signal = this.controller.signal;
+        let staging = false;
         try {
             const sent = this.clock.monotonic();
             const result = await this.api.json('/api/device/manifest', { headers: this.etag ? { 'If-None-Match': this.etag } : {}, signal });
-            this.clock.align(result.response.headers.get('x-server-time-utc') ?? result.data?.serverTimeUtc, sent);
-            if (result.response.status === 304) { if (!this.active) { this.etag = null; throw new ApiError('manifest_cache_missing'); } return; }
+            if (result.response.status === 304) {
+                if (!this.active) { this.etag = null; throw new ApiError('manifest_cache_missing'); }
+                this.clock.align(result.response.headers.get('x-server-time-utc'), sent);
+                return;
+            }
             const manifest = validateManifest(result.data, this.publicId);
+            staging = manifest.revision !== this.active?.revision;
+            if (staging) this.onState(true);
             await this.store.reserve(manifest);
             const assets = [...new Map(manifest.media.map(asset => [asset.checksum.value, asset])).values()];
             let index = 0;
@@ -56,13 +62,24 @@ export class SyncManager {
             const failure = results.find(r => r.status === 'rejected'); if (failure) throw failure.reason;
             const confirmSent = this.clock.monotonic();
             const confirmed = await this.api.json('/api/device/manifest', { signal });
+            const confirmReceived = this.clock.monotonic();
             const final = validateManifest(confirmed.data, this.publicId);
-            this.clock.align(final.serverTimeUtc, confirmSent);
             if (final.revision !== manifest.revision) throw new ApiError('sync_revision_changed', 409);
             if (signal.aborted) throw new ApiError('cancelled');
+            await this.onPackage(final);
+            if (signal.aborted) throw new ApiError('cancelled');
             await this.store.promote(final);
+            if (staging) this.previous = this.active;
             this.active = final; this.etag = confirmed.response.headers.get('etag');
-            await this.onPackage(final); await this.store.gc();
-        } finally { this.busy = false; }
+            this.clock.align(final.serverTimeUtc, confirmSent, confirmReceived);
+            if (staging) {
+                staging = false;
+                this.onState(false);
+            }
+            await this.store.gc();
+        } finally {
+            this.busy = false;
+            if (staging) this.onState(false);
+        }
     }
 }

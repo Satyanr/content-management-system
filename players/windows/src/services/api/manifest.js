@@ -52,10 +52,10 @@ export function validateManifest(data, publicId) {
 }
 export class ServerClock {
     constructor({ monotonic = () => performance.now(), wall = () => Date.now() } = {}) { Object.assign(this, { monotonic, wall }); this.anchor = null; }
-    align(utc, sentAt = this.monotonic()) {
-        const now = this.monotonic(), remote = Date.parse(utc);
+    align(utc, sentAt = this.monotonic(), receivedAt = this.monotonic()) {
+        const remote = Date.parse(utc);
         if (!Number.isFinite(remote)) throw new Error('server_clock_invalid');
-        this.anchor = { utc: remote + Math.max(0, now - sentAt) / 2, mono: now };
+        this.anchor = { utc: remote + Math.max(0, receivedAt - sentAt) / 2, mono: receivedAt };
     }
     restore(saved) {
         // After reboot no monotonic continuity exists. Fail closed on wall-clock rollback.

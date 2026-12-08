@@ -7,7 +7,7 @@
                     <div class="flex items-center justify-center border border-slate-600" style="width: min(100%, {{ 72 * $playlist->canvas_width / $playlist->canvas_height }}px); aspect-ratio: {{ $playlist->canvas_width }}/{{ $playlist->canvas_height }}; background-color: {{ $playlist->background_color }}"><x-studio-icon name="monitor" class="h-5 w-5 text-slate-400" /></div>
                 </div>
                 <span class="mt-2 block truncate text-xs font-medium">{{ $page->name }}</span>
-                <span class="mt-1 block text-xs text-slate-400">{{ $page->duration_seconds }}s / {{ $page->zones_count }} windows</span>
+                <span class="mt-1 block text-xs text-slate-400" x-text="pageDurationLabel({{ $page->id }}, {{ $page->zones_count }})">Otomatis &middot; {{ $page->zones_count }} Window</span>
             </button>
             @can('playlists.edit')
                 <div class="mt-2 flex justify-between border-t border-slate-700 pt-2 text-xs">

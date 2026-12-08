@@ -18,7 +18,10 @@ export async function uiResponse(request) {
     return new Response(await readFile(path.join(source, entry[0])), { headers: { 'Content-Type': entry[1], 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff' } });
 }
 export async function mediaResponse(request, runtime) {
-    const hash = mediaHash(request.url), asset = !runtime.blocked && runtime.syncer?.active?.media.find(a => a.checksum.value === hash);
+    const hash = mediaHash(request.url);
+    // Keep an in-flight decoder on the verified previous package through the handoff.
+    const asset = !runtime.blocked && runtime.syncer?.active && (runtime.syncer.active.media.find(a => a.checksum.value === hash)
+        ?? runtime.syncer?.previous?.media.find(a => a.checksum.value === hash));
     if (!hash || !asset) return new Response('', { status: 404 });
     const file = runtime.store.blob(hash);
     try {

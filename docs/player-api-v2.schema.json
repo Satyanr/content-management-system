@@ -473,6 +473,9 @@
                 "type": "integer",
                 "minimum": 1
               },
+              "durationMode": {
+                "const": "content"
+              },
               "background": {
                 "type": "string"
               },

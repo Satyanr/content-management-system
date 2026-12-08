@@ -44,18 +44,18 @@ test('studio route and open studio link render real playlist data', function () 
 test('studio saves playlist and active page properties atomically', function () {
     Livewire::test(PlaylistStudio::class, ['playlistId' => $this->playlist->id])
         ->set('name', 'Renamed Lobby')->set('canvasWidth', 1080)->set('canvasHeight', 1920)
-        ->set('backgroundColor', '#123456')->set('pageName', 'Opening')->set('pageDuration', 30)
+        ->set('backgroundColor', '#123456')->set('pageName', 'Opening')
         ->call('save')->assertHasNoErrors()->assertDispatched('studio-saved', width: 1080, height: 1920);
     expect($this->playlist->fresh())->name->toBe('Renamed Lobby')->canvas_width->toBe(1080)->canvas_height->toBe(1920)->background_color->toBe('#123456');
-    expect($this->page->fresh())->name->toBe('Opening')->duration_seconds->toBe(30);
+    expect($this->page->fresh())->name->toBe('Opening')->duration_seconds->toBe(15);
     expect($this->foreign->fresh()->name)->toBe('Foreign secret');
 });
 
 test('invalid properties never modify playlist or page', function () {
     Livewire::test(PlaylistStudio::class, ['playlistId' => $this->playlist->id])
         ->set('name', '  ')->set('canvasWidth', 'bad')->set('canvasHeight', 16385)
-        ->set('backgroundColor', 'red')->set('pageName', '')->set('pageDuration', 0)
-        ->call('save')->assertHasErrors(['name', 'canvasWidth', 'canvasHeight', 'backgroundColor', 'pageName', 'pageDuration']);
+        ->set('backgroundColor', 'red')->set('pageName', '')
+        ->call('save')->assertHasErrors(['name', 'canvasWidth', 'canvasHeight', 'backgroundColor', 'pageName']);
     expect($this->playlist->fresh()->name)->toBe('Lobby Promotion');
     expect($this->page->fresh()->duration_seconds)->toBe(15);
 });
@@ -65,9 +65,9 @@ test('pages can be added selected renamed and deleted except the final page', fu
         ->assertSet('activePageId', $this->page->id)->call('addPage')->assertHasNoErrors();
     $second = $this->playlist->pages()->where('id', '!=', $this->page->id)->sole();
     expect($second->duration_seconds)->toBe(15);
-    $component->assertSet('activePageId', $second->id)->set('pageName', 'Second')->set('pageDuration', 45)->call('save')
+    $component->assertSet('activePageId', $second->id)->set('pageName', 'Second')->call('save')
         ->call('selectPage', $this->page->id)->assertSet('pageName', 'Page 1')
-        ->call('selectPage', $second->id)->assertSet('pageName', 'Second')->assertSet('pageDuration', 45)
+        ->call('selectPage', $second->id)->assertSet('pageName', 'Second')
         ->call('deletePage', $second->id)->assertSet('activePageId', $this->page->id)
         ->call('deletePage', $this->page->id)->assertHasErrors('pages');
     expect($this->playlist->pages()->count())->toBe(1);

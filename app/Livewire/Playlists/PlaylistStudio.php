@@ -34,8 +34,6 @@ class PlaylistStudio extends Component
 
     public string $pageName = '';
 
-    public $pageDuration = 15;
-
     public string $mediaSearch = '';
 
     public string $mediaType = '';
@@ -64,7 +62,6 @@ class PlaylistStudio extends Component
         $page = $this->playlist()->pages()->findOrFail($id);
         $this->activePageId = $page->id;
         $this->pageName = $page->name;
-        $this->pageDuration = $page->duration_seconds;
         $this->resetValidation();
     }
 
@@ -83,7 +80,6 @@ class PlaylistStudio extends Component
         if ($this->activePageId !== null) {
             $rules += [
                 'pageName' => ['required', 'string', 'max:100'],
-                'pageDuration' => ['required', 'integer', 'between:1,86400'],
             ];
         }
         $data = $this->validate($rules);
@@ -98,7 +94,7 @@ class PlaylistStudio extends Component
             ]);
             if ($this->activePageId !== null) {
                 $playlist->pages()->findOrFail($this->activePageId)->update([
-                    'name' => $data['pageName'], 'duration_seconds' => $data['pageDuration'],
+                    'name' => $data['pageName'],
                 ]);
             }
         });

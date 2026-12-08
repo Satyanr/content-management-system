@@ -121,3 +121,124 @@ test('real Windows fullscreen playback, scaling, pairing, restart persistence an
         throw error;
     } finally { await application?.close(); server.close(); await rm(directory, { recursive: true, force: true }); }
 });
+
+test('a staged playlist stays off screen until the last file arrives, then Auto video plays to the end', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'cms-player-staged-'));
+    const clip = await readFile(new URL('../fixtures/moving-bar.webm', import.meta.url));
+    const poster = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64');
+    const replacementPoster = Buffer.concat([poster, Buffer.from([0])]);
+    const mediaFiles = new Map([[1, poster], [2, clip], [3, replacementPoster]]);
+    const mediaEntry = (id, type, mimeType) => ({
+        id, type, mimeType, size: mediaFiles.get(id).length, available: true,
+        checksum: { algorithm: 'sha256', value: createHash('sha256').update(mediaFiles.get(id)).digest('hex') },
+        downloadUrl: '/api/device/media/' + id,
+    });
+    const makeManifest = revision => {
+        const data = manifest({ revision });
+        const selection = { playlistId: 1, commandId: null, schedule: null, source: 'primary' };
+        const layout = data.playlists[0];
+        const page = layout.pages[0];
+        page.durationMode = 'content';
+        const item = page.zones[0].items[0];
+        Object.assign(item, { maxPlays: 0, completedCount: 0, counterEpoch: publicId });
+        Object.assign(data, {
+            schemaVersion: 2, state: 'playing', commandId: null, currentSchedule: null,
+            fallbackPlaylistId: 1, fallbackSelection: selection, media: [mediaEntry(1, 'image', 'image/png')],
+            schedulePlan: [{ ...selection, state: 'playing', startUtc: data.planStartUtc, endUtc: data.validUntilUtc }],
+        });
+        return data;
+    };
+    const old = makeManifest('a'.repeat(64)), next = makeManifest('b'.repeat(64));
+    const start = next.playlists[0].pages[0];
+    const finish = structuredClone(start);
+    start.duration = 1;
+    start.background = '#124430';
+    Object.assign(start.zones[0].items[0], {
+        mediaId: 2, type: 'video', title: 'Moving test bar', knownDuration: 1,
+        duration: null, durationMode: 'auto',
+    });
+    Object.assign(finish, { id: 2, sort_order: 2, background: '#304412' });
+    finish.zones[0].id = 2;
+    Object.assign(finish.zones[0].items[0], { id: 2, mediaId: 3, title: 'Replacement poster' });
+    next.playlists[0].pages.push(finish);
+    next.media = [mediaEntry(2, 'video', 'video/webm'), mediaEntry(3, 'image', 'image/png')];
+
+    let offered = old, slowFile, fastFileSent = false;
+    const server = createServer((request, response) => {
+        const json = (body, status = 200) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+        if (request.url === '/api/device/activate') return json({ device: { public_id: publicId }, credential: token }, 201);
+        if (request.headers.authorization !== 'Bearer ' + token) return json({ error: { code: 'invalid_token' } }, 401);
+        if (request.url === '/api/device/heartbeat') return json({ heartbeat_interval_seconds: 60 });
+        if (request.url === '/api/device/playback-state') return json({});
+        if (request.url === '/api/device/playback-events') {
+            let body = '';
+            request.on('data', chunk => { body += chunk; });
+            request.on('end', () => json({ acknowledged: JSON.parse(body).events.map(event => event.event_id) }));
+            return;
+        }
+        if (request.url === '/api/device/manifest') {
+            const now = new Date().toISOString();
+            response.setHeader('X-Server-Time-Utc', now);
+            response.setHeader('ETag', 'W/"' + offered.revision + '"');
+            return json({ ...offered, serverTimeUtc: now });
+        }
+        const asset = offered.media.find(asset => asset.downloadUrl === request.url);
+        if (!asset) return response.writeHead(404).end();
+        response.writeHead(200, {
+            ETag: '"' + asset.checksum.value + '"', 'X-Content-Revision': offered.revision,
+            'Content-Length': asset.size, 'Content-Type': asset.mimeType,
+        });
+        if (asset.id === 3) {
+            slowFile = response;
+            response.write(replacementPoster.subarray(0, 1));
+        } else {
+            response.end(mediaFiles.get(asset.id));
+            if (asset.id === 2) fastFileSent = true;
+        }
+    });
+
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+    let application;
+    try {
+        application = await electron.launch({ executablePath, args: ['.', '--allow-localhost-http', '--test-data-dir=' + directory], cwd: process.cwd(), env });
+        const page = await application.firstWindow();
+        await page.locator('#origin').fill('http://127.0.0.1:' + server.address().port);
+        await page.locator('#code').fill('A'.repeat(20));
+        await page.locator('#activate').click();
+        await expect.poll(() => page.locator('#canvas img').evaluate(node => node.naturalWidth)).toBe(1);
+        offered = next;
+        await page.evaluate(() => window.player.sync());
+        await expect.poll(() => Boolean(slowFile && fastFileSent)).toBe(true);
+        const fastBlob = path.join(directory, 'content', 'blobs', next.media[0].checksum.value);
+        await expect.poll(async () => (await readFile(fastBlob).catch(() => Buffer.alloc(0))).equals(clip)).toBe(true);
+        await expect.poll(() => page.evaluate(() => window.player.status().then(result => ({ revision: result.value.revision, staging: result.value.syncingContent })))).toEqual({
+            revision: old.revision, staging: true,
+        });
+        await expect(page.locator('#canvas video')).toHaveCount(0);
+        await expect(page.locator('#canvas img')).toHaveAttribute('src', 'signage-media://cache/' + old.media[0].checksum.value);
+
+        slowFile.end(replacementPoster.subarray(1));
+        await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.revision))).toBe(next.revision);
+        const video = page.locator('#canvas video');
+        await expect(video).toBeVisible();
+        const times = await video.evaluate(node => new Promise((resolve, reject) => {
+            const frames = [];
+            const timeout = setTimeout(() => reject(Error('Video did not present 30 frames')), 5000);
+            const collect = (_now, frame) => {
+                frames.push(frame.mediaTime);
+                if (frames.length === 30) { clearTimeout(timeout); resolve(frames); }
+                else node.requestVideoFrameCallback(collect);
+            };
+            node.requestVideoFrameCallback(collect);
+        }));
+        expect(times.at(-1) - times[0]).toBeGreaterThan(1);
+        expect(times.every((time, index) => index === 0 || time >= times[index - 1])).toBe(true);
+        await expect(page.locator('#canvas img')).toHaveAttribute('alt', 'Replacement poster');
+    } finally {
+        slowFile?.destroy();
+        await application?.close();
+        server.close();
+        await rm(directory, { recursive: true, force: true });
+    }
+});

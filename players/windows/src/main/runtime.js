@@ -44,12 +44,23 @@ export class PlayerRuntime {
     configure() {
         const api = new DeviceApi(this.identity.origin, { token: this.identity.token, allowLocalHttp: this.allowLocalHttp, onUnauthorized: code => { if (this.api === api) this.revoke(code); } });
         this.api = api;
-        this.syncer = new SyncManager({ api: this.api, store: this.store, publicId: this.identity.publicId, clock: this.clock, onPackage: m => this.seedLedger(m) });
+        this.stagedPlayback = null;
+        this.syncingContent = false;
+        const deviceId = this.identity.publicId;
+        const syncer = new SyncManager({ api: this.api, store: this.store, publicId: deviceId, clock: this.clock,
+            onPackage: m => this.seedLedger(m, deviceId),
+            onState: staging => {
+                if(this.syncer!==syncer)return;
+                this.stagedPlayback = staging && syncer.active ? this.current() : null;
+                this.syncingContent = staging;
+                this.notify();
+            } });
+        this.syncer = syncer;
     }
-    async seedLedger(manifest){
+    async seedLedger(manifest, deviceId = this.identity.publicId){
         if(manifest.schemaVersion!==2)return;
         const items=manifest.playlists.flatMap(p=>p.pages.flatMap(p=>p.zones.flatMap(z=>z.items)));
-        await this.ledger.seed(this.identity.publicId,items);
+        await this.ledger.seed(deviceId,items);
     }
     async uploadEvents(){
         if(!this.api || this.blocked || this.stopped || this.uploading)return;
@@ -132,11 +143,15 @@ export class PlayerRuntime {
         if (api !== this.api || this.stopped) return;
         this.schedule('heartbeat', () => this.heartbeat(), delay);
     }
-    current() { return this.blocked ? { state: 'reactivation_required' } : segmentAt(this.syncer?.active, this.clock.now()); }
+    current() {
+        if(this.blocked)return { state: 'reactivation_required' };
+        if(this.syncingContent && !this.syncer.active)return { state: 'downloading' };
+        return this.stagedPlayback ?? segmentAt(this.syncer?.active, this.clock.now());
+    }
     snapshot() {
         const segment = this.current(), active = this.syncer?.active;
         return { version: this.version, configured: !!this.identity, deviceId: this.identity?.publicId ?? null, cmsUrl: this.identity?.origin ?? '', ...this.state,
-            revision: active?.revision ?? null, settings: this.settings, pinConfigured: !!this.lock?.saved, operatorUnlocked: this.lock?.unlocked ?? true,
+            revision: active?.revision ?? null, syncingContent: !!this.syncingContent, settings: this.settings, pinConfigured: !!this.lock?.saved, operatorUnlocked: this.lock?.unlocked ?? true,
             playback: { schemaVersion:active?.schemaVersion ?? 1, revision:active?.revision, commandId:segment.commandId??null,state: segment.state, schedule: segment.schedule ? { id: segment.schedule.id, name: segment.schedule.name } : null,
                 key: playbackKey(segment, active?.media ?? []), startUtc: segment.startUtc ?? null, utc: this.clock.now(),
                 layout: segment.playlist ? adaptPlaylist(segment.playlist, active.media) : null } };
@@ -148,8 +163,16 @@ export class PlayerRuntime {
         await atomicWrite(path.join(this.root, 'settings.json'), JSON.stringify({ ...this.settings, pin: this.lock.saved })); this.notify();
     }
     async integrity() {
-        if (!this.syncer?.active || this.syncer.busy || this.blocked) return;
-        if (!await this.store.complete(this.syncer.active)) { this.syncer.active = null; this.syncer.etag = null; this.state.lastError = 'cache_corrupt'; this.notify(); this.schedule('sync', () => this.synchronize(), 0); }
+        const syncer = this.syncer, active = syncer?.active;
+        if (!active || syncer.busy || this.blocked) return;
+        const complete = await this.store.complete(active);
+        if (!complete && this.syncer === syncer && syncer.active === active && !syncer.busy && !this.blocked) {
+            syncer.active = null;
+            syncer.etag = null;
+            this.state.lastError = 'cache_corrupt';
+            this.notify();
+            this.schedule('sync', () => this.synchronize(), 0);
+        }
     }
     stop() { this.stopped = true; this.syncer?.cancel(); for (const timer of this.timers.values()) clearTimeout(timer); this.timers.clear(); }
 }

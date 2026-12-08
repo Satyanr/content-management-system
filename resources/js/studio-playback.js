@@ -8,11 +8,31 @@ export function itemDuration(item, metadata = {}) {
     if (info?.status === 'error') return null;
     return positive(info?.duration) || positive(item.knownDuration);
 }
-export function orderedManifest(input) {
+function windowSequence(zone, metadata, content) {
+    const items = content ? zone.items.filter(item => item.available && metadata[item.src]?.status !== 'error') : zone.items;
+    const entries = items.map(item => ({ item, duration: itemDuration(item, metadata) }));
+    return { entries: entries.filter(entry => entry.duration !== null), pending: entries.some(({item, duration}) =>
+        duration === null && item.available && item.type === 'video' && metadata[item.src]?.status !== 'error') };
+}
+export function orderedManifest(input, metadata = {}) {
     const order = (a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
-    const pages = [...(input.pages || [])].sort(order).filter(p => positive(p.duration)).map(p => ({...p, zones: [...p.zones].sort((a,b)=>a.z_index-b.z_index || a.id-b.id).map(z=>({...z,items:[...z.items].sort(order)}))}));
+    const pages = [...(input.pages || [])].sort(order).filter(p => p.durationMode === 'content' || positive(p.duration));
     let start = 0;
-    return {...input, pages: pages.map(page => { const next={...page,start};start+=Number(page.duration);return next; }), totalDuration: pages.reduce((n,p)=>n+Number(p.duration),0)};
+    const ordered = pages.map(page => {
+        const zones = [...page.zones].sort((a,b) => a.z_index-b.z_index || a.id-b.id)
+            .map(zone => ({ ...zone, items: [...zone.items].sort(order) }));
+        let duration = Number(page.duration), durationPending = false;
+        if (page.durationMode === 'content') {
+            const tracks = zones.filter(zone => zone.visible).map(zone => windowSequence(zone, metadata, true));
+            const longest = Math.max(0, ...tracks.map(track => track.entries.reduce((sum, entry) => sum + entry.duration, 0)));
+            durationPending = tracks.some(track => track.pending);
+            duration = durationPending ? Math.max(longest, positive(page.duration) ?? 1) : longest || 1;
+        }
+        const next = { ...page, zones, duration, durationPending, start };
+        start += duration;
+        return next;
+    });
+    return { ...input, pages: ordered, totalDuration: start };
 }
 export function pageAt(manifest, time) {
     const pages=manifest.pages;
@@ -21,12 +41,15 @@ export function pageAt(manifest, time) {
     const page=pages.find(p=>bounded<p.start+Number(p.duration)) || pages.at(-1);
     return {page,localTime:bounded-page.start};
 }
-export function windowAt(zone, time, metadata = {}) {
+export function windowAt(zone, time, metadata = {}, content = false) {
     if (!zone.visible || !zone.items.length) return {zone,state:'empty',item:null};
-    const pending=zone.items.filter(i=>i.type==='video' && i.available && itemDuration(i,metadata)===null && metadata[i.src]?.status!=='error');
-    const sequence=zone.items.map(item=>({item,duration:itemDuration(item,metadata)})).filter(x=>x.duration!==null);
+    const { entries: sequence, pending } = windowSequence(zone, metadata, content);
     const total=sequence.reduce((n,x)=>n+x.duration,0);
-    if (!total) return {zone,state:pending.length?'loading':'error',item:null,message:zone.items.map(i=>metadata[i.src]?.message).find(Boolean) || 'Media unavailable / Unknown duration'};
+    if (!total) return {zone,state:pending?'loading':'error',item:null,message:zone.items.map(i=>metadata[i.src]?.message).find(Boolean) || 'Media unavailable / Unknown duration'};
+    if (content && time >= total) {
+        const last = sequence.at(-1);
+        return {zone,state:'ready',...last,localTime:Math.max(0,last.duration-0.001),cycle:0,held:true};
+    }
     const cycle=Math.floor(Math.max(0,time)/total);
     let position=((time%total)+total)%total;
     for (const entry of sequence) {
@@ -36,12 +59,12 @@ export function windowAt(zone, time, metadata = {}) {
     return {zone,state:'empty',item:null};
 }
 export function trackSegments(zone, page, metadata, from, to, limit=600) {
-    const pending=zone.items.some(i=>i.type==='video' && i.available && itemDuration(i,metadata)===null && metadata[i.src]?.status!=='error');
-    const sequence=zone.items.map(item=>({item,duration:itemDuration(item,metadata)})).filter(x=>x.duration!==null);
+    const content = page.durationMode === 'content';
+    const { entries: sequence, pending } = windowSequence(zone, metadata, content);
     const cycle=sequence.reduce((n,x)=>n+x.duration,0), segments=[];
     if (!cycle) return {pending,segments};
-    let at=Math.max(0,Math.floor(Math.max(0,from-page.start)/cycle))*cycle;
-    const end=Math.min(Number(page.duration),to-page.start);
+    let at=content ? 0 : Math.max(0,Math.floor(Math.max(0,from-page.start)/cycle))*cycle;
+    const end=Math.min(Number(page.duration),to-page.start,content ? cycle : Infinity);
     while (at<end && segments.length<limit) {
         for (const entry of sequence) {
             const duration=Math.min(entry.duration,Number(page.duration)-at);
@@ -54,19 +77,29 @@ export function trackSegments(zone, page, metadata, from, to, limit=600) {
 }
 export class PlaybackEngine {
     constructor(manifest,{now=()=>performance.now(),raf=fn=>requestAnimationFrame(fn),cancel=id=>cancelAnimationFrame(id),onChange=()=>{}}={}) {
-        this.manifest=orderedManifest(manifest);this.now=now;this.raf=raf;this.cancel=cancel;this.onChange=onChange;
+        this.input=manifest;this.manifest=orderedManifest(manifest);this.now=now;this.raf=raf;this.cancel=cancel;this.onChange=onChange;
         this.time=0;this.state='Ready';this.loop=true;this.metadata={};this.frame=null;this.seekVersion=0;
     }
     snapshot() {
         const located=pageAt(this.manifest,this.time);
         return {time:this.time,total:this.manifest.totalDuration,state:this.state,loop:this.loop,seekVersion:this.seekVersion,
             page:located?.page ?? null,pageTime:located?.localTime ?? 0,
-            windows:located?located.page.zones.filter(z=>z.visible).map(z=>windowAt(z,located.localTime,this.metadata)):[]};
+            windows:located?located.page.zones.filter(z=>z.visible).map(zone=>located.page.durationPending
+                ? { zone, state:'loading', item:null }
+                : windowAt(zone,located.localTime,this.metadata,located.page.durationMode==='content')):[]};
     }
     emit() { const result=this.snapshot();this.onChange(result);return result; }
     clock() {
         if (this.state!=='Playing') return;
         let time=this.anchorTime+(this.now()-this.anchorNow)/1000;
+        const current = pageAt(this.manifest, this.time)?.page;
+        const pending = this.manifest.pages.find(page => page.durationPending && page.start >= this.time && page.start <= time);
+        if (current?.durationPending || pending) {
+            this.time = current?.durationPending ? this.time : pending.start;
+            this.anchorTime = this.time;
+            this.anchorNow = this.now();
+            return;
+        }
         const total=this.manifest.totalDuration;
         if (!total) {this.time=0;this.state='Ended';return;}
         if (time>=total) {
@@ -101,6 +134,20 @@ export class PlaybackEngine {
         this.seek(next?next.start:direction<0?0:this.loop?0:this.manifest.totalDuration);
     }
     setLoop(loop) {this.loop=!!loop;this.emit();}
-    setMetadata(src,info) {this.metadata={...this.metadata,[src]:info};this.emit();}
+    setMetadata(src,info) {
+        this.metadata={...this.metadata,[src]:info};
+        if (this.manifest.pages.some(page => page.durationMode === 'content')) {
+            const position = pageAt(this.manifest, this.time);
+            this.manifest = orderedManifest(this.input, this.metadata);
+            const page = this.manifest.pages.find(page => page.id === position?.page.id);
+            if (page) {
+                this.time = this.state === 'Ended' ? this.manifest.totalDuration
+                    : page.start + Math.min(position.localTime, Math.max(0, page.duration-0.000001));
+                this.anchorTime = this.time;
+                this.anchorNow = this.now();
+            }
+        }
+        this.emit();
+    }
     destroy() {this.clearFrame();this.onChange=()=>{};}
 }

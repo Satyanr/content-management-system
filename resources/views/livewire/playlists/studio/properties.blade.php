@@ -19,7 +19,7 @@
         <fieldset @cannot('playlists.edit') disabled @endcannot class="space-y-4 border-t border-slate-700 pt-4">
             <legend class="px-1 text-sm font-semibold">Pengaturan Page</legend>
             <label class="studio-label block">Nama Page<input x-ref="pageName" type="text" required maxlength="100" wire:model="pageName" class="studio-input mt-1" /></label>
-            <label class="studio-label block">Durasi (detik)<input type="number" min="1" max="86400" required wire:model="pageDuration" class="studio-input mt-1" /></label>
+            <p class="text-xs text-slate-400">Page berganti setelah urutan media di setiap Window yang terlihat selesai.</p>
         </fieldset>
     @endif
     @can('playlists.edit') <button type="submit" wire:loading.attr="disabled" :disabled="busy || !!gesture" class="studio-button w-full justify-center !border-cyan-600 !bg-cyan-600 text-white"><x-studio-icon name="save" />Simpan Pengaturan</button> @endcan

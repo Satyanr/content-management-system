@@ -35,8 +35,8 @@ export function mediaErrorMessage(code) {
 
 // Owns only preview DOM. No editor node, source or currentTime is reused.
 export class PlaybackRenderer {
-    constructor(container,{onError=()=>{},onBlocked=()=>{},onSeeking=()=>{},onDiagnostic=()=>{},createElement=tag=>document.createElement(tag),timeout=8000,restartOnCycle=false}={}) {
-        Object.assign(this,{container,onError,onBlocked,onSeeking,onDiagnostic,createElement,timeout,restartOnCycle});this.entries=new Map();this.seekingEntries=new Set();this.pageId=null;this.dead=false;
+    constructor(container,{onError=()=>{},onBlocked=()=>{},onSeeking=()=>{},onDiagnostic=()=>{},createElement=tag=>document.createElement(tag),timeout=8000,restartOnCycle=false,nativeVideo=false}={}) {
+        Object.assign(this,{container,onError,onBlocked,onSeeking,onDiagnostic,createElement,timeout,restartOnCycle,nativeVideo});this.entries=new Map();this.seekingEntries=new Set();this.pageId=null;this.dead=false;
     }
     render(snapshot,{width,height,muted=true,volume=1,audioVersion=0}={}) {
         if(this.dead)return;
@@ -79,7 +79,7 @@ export class PlaybackRenderer {
             listen('waiting',()=>{if(this.current(entry))diagnostic('waiting');});
             listen('seeking',()=>{if(this.current(entry)){this.seekingEntries.add(entry);this.onSeeking(true);}});
             listen('seeked',()=>{if(this.current(entry)){this.seekingEntries.delete(entry);this.onSeeking(this.seekingEntries.size>0);this.align(entry);}});
-            listen('ended',()=>{if(this.current(entry)){entry.attempt=-1;this.align(entry,true);}});
+            if(!this.nativeVideo)listen('ended',()=>{if(this.current(entry)){entry.attempt=-1;this.align(entry,true);}});
             node.muted=this.options.muted;node.src=item.src;node.load();
         } else {node.alt=item.title;listen('load',()=>clearTimeout(entry.timer));node.src=item.src;}
         return entry;
@@ -100,13 +100,18 @@ export class PlaybackRenderer {
         video.muted=muted;video.volume=Math.max(0,Math.min(1,volume));video.playbackRate=1;
         const duration=positive(video.duration);
         if(!duration || video.readyState<1)return;
-        const target=Math.min(entry.active.localTime%duration,Math.max(0,duration-0.001));
-        // A pending seek always settles to the latest clock target, never a captured old source/time.
-        if(!video.seeking && Math.abs(video.currentTime-target)>(snapshot.state==='Playing' && !force && entry.seekVersion===snapshot.seekVersion?0.3:0.025)) {
-            try{video.currentTime=target;}catch{ return; }
+        if(this.nativeVideo){
+            // The decoder owns its clock. A ledger sample can lag behind a frame or disk write.
+            video.loop=(positive(entry.active.item.duration) ?? 0)>duration+0.025;
+        }else{
+            const target=Math.min(entry.active.localTime%duration,Math.max(0,duration-0.001));
+            // A pending seek settles to the latest clock target.
+            if(!video.seeking && Math.abs(video.currentTime-target)>(snapshot.state==='Playing' && !force && !entry.active.held && entry.seekVersion===snapshot.seekVersion?0.3:0.025)) {
+                try{video.currentTime=target;}catch{ return; }
+            }
+            entry.seekVersion=snapshot.seekVersion;
         }
-        entry.seekVersion=snapshot.seekVersion;
-        if(snapshot.state==='Playing') {
+        if(snapshot.state==='Playing' && !entry.active.held && !(this.nativeVideo && video.ended)) {
             if(entry.attempt!==audioVersion || (!entry.blocked && video.paused && !video.seeking)) {
                 entry.attempt=audioVersion;entry.blocked=false;
                 const promise=video.play();

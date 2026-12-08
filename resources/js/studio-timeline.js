@@ -53,6 +53,7 @@ export function studioTimeline() {
         },
         updatePlayback(snapshot) {
             this.playback=snapshot;
+            if(engine && this.playbackManifest!==engine.manifest)this.playbackManifest=engine.manifest;
             renderer?.render(snapshot,{width:engine?.manifest.width,height:engine?.manifest.height,muted:this.muted,volume:this.volume,audioVersion:this.audioVersion});
         },
         attachRenderer() {
@@ -146,7 +147,12 @@ export function studioTimeline() {
         fileExceedsPage(id){
             const page=this.playbackManifest?.pages.find(p=>p.zones.some(z=>z.items.some(i=>i.id===id)));
             const item=page?.zones.flatMap(z=>z.items).find(i=>i.id===id);
-            return !!item && (itemDuration(item,this.metadata) ?? 0)>Number(page.duration);
+            return !!item && page.durationMode!=='content' && (itemDuration(item,this.metadata) ?? 0)>Number(page.duration);
+        },
+        pageDurationLabel(id, windows){
+            const page=this.playbackManifest?.pages.find(page=>page.id===id);
+            const timing=!page || page.durationPending ? 'Otomatis' : Number(page.duration.toFixed(2))+' dtk';
+            return timing+' · '+windows+' Window';
         },
         fileDurationLabel(id){
             const item=this.playbackManifest?.pages.flatMap(p=>p.zones).flatMap(z=>z.items).find(i=>i.id===id);

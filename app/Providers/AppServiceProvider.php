@@ -7,6 +7,7 @@ use App\Listeners\LogSuccessfulLogout;
 use App\Services\DeviceLifecycle;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Foundation\Vite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (config('demo.use_built_assets')) {
+            $this->app->make(Vite::class)->useHotFile(storage_path('framework/vite-tailnet.hot'));
+        }
+
         if ($proxy = config('demo.trusted_proxies')) {
             TrustProxies::at(array_map('trim', explode(',', $proxy)));
         }

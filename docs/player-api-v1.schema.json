@@ -53,7 +53,7 @@
       "properties": {
         "id": {"type": "integer"}, "name": {"type": "string"}, "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}, "background": {"type": "string"}, "totalDuration": {"type": "integer"},
         "pages": {"type": "array", "items": {"type": "object", "required": ["id", "name", "sort_order", "duration", "background", "zones"], "properties": {
-          "id": {"type": "integer"}, "name": {"type": "string"}, "sort_order": {"type": "integer"}, "duration": {"type": "integer", "minimum": 1}, "background": {"type": "string"},
+          "id": {"type": "integer"}, "name": {"type": "string"}, "sort_order": {"type": "integer"}, "duration": {"type": "integer", "minimum": 1}, "durationMode": {"const": "content"}, "background": {"type": "string"},
           "zones": {"type": "array", "items": {"type": "object", "required": ["id", "name", "x", "y", "width", "height", "z_index", "visible", "fit_mode", "keep_aspect_ratio", "items"], "properties": {
             "id": {"type": "integer"}, "name": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "z_index": {"type": "integer"}, "visible": {"type": "boolean"}, "keep_aspect_ratio": {"type": "boolean"}, "fit_mode": {"enum": ["contain", "cover", "stretch"]}, "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
           }}}

@@ -137,6 +137,52 @@ test('revision changed during staging retains prior complete package', async t =
     await assert.rejects(syncer.sync(), /sync_revision_changed/); assert.equal((await store.recover(v => v)).revision, old.revision);
 });
 
+test('a schedule boundary does not interrupt active playback while a new revision is staged', async t => {
+    const { root } = await fixture(t);
+    const runtime = new PlayerRuntime({ root, safeStorage: secure, version: 'test' });
+    await runtime.init();
+    runtime.identity = { origin: 'https://cms.example.test', token, publicId };
+    runtime.configure();
+
+    const now = Date.now(), old = manifest({ now }), next = manifest({ now, revision: 'b'.repeat(64) });
+    const boundary = new Date(now + 1000).toISOString();
+    old.schedulePlan[0].endUtc = boundary;
+    old.schedulePlan.push({ startUtc: boundary, endUtc: old.validUntilUtc, state: 'no_schedule', schedule: null });
+    await writeFile(runtime.store.blob(hash), bytes);
+    await runtime.store.promote(old);
+    runtime.syncer.active = old;
+
+    let mono = 0;
+    runtime.clock.monotonic = () => mono;
+    runtime.clock.align(old.serverTimeUtc);
+    const confirmation = Promise.withResolvers();
+    const requested = Promise.withResolvers();
+    let calls = 0;
+    runtime.api.json = async () => {
+        if (++calls === 2) {
+            requested.resolve();
+            await confirmation.promise;
+        }
+        return { response: new Response('{}'), data: next };
+    };
+
+    const syncing = runtime.syncer.sync();
+    try {
+        await requested.promise;
+        mono = 2000;
+        assert.equal(segmentAt(old, runtime.clock.now()).state, 'no_schedule');
+        assert.equal(runtime.snapshot().revision, old.revision);
+        assert.equal(runtime.current().playlist.id, old.currentPlaylistId);
+        assert.equal(runtime.snapshot().syncingContent, true);
+    } finally {
+        confirmation.resolve();
+        await syncing;
+        runtime.stop();
+    }
+    assert.equal(runtime.snapshot().revision, next.revision);
+    assert.equal(runtime.snapshot().syncingContent, false);
+});
+
 test('offline scheduler transitions and expires using supplied UTC without recurrence calculation', () => {
     const m = manifest(), from = Date.parse(m.planStartUtc), mid = from + 120000;
     m.schedulePlan[0].endUtc = new Date(mid).toISOString(); m.schedulePlan.push({ startUtc: new Date(mid).toISOString(), endUtc: m.validUntilUtc, state: 'no_schedule', schedule: null });

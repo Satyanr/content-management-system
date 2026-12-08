@@ -34,6 +34,26 @@ test('Window sequences loop within the Page and change Page independently of unf
     engine.destroy();
 });
 
+test('content timing waits for the real video duration and holds a finished shorter window', () => {
+    const input = manifest();
+    const clip = video(2, null, null);
+    input.pages[1].duration = 2;
+    input.pages[1].durationMode = 'content';
+    input.pages[1].zones[0].items = [image(1, 3), clip];
+    const {engine, at} = clockFixture(input);
+
+    engine.play();
+    assert.equal(at(8).pageTime, 0);
+    assert.ok(engine.snapshot().windows.every(window => window.state === 'loading'));
+    engine.setMetadata(clip.src, {status: 'ready', duration: 7.25});
+    assert.equal(engine.manifest.pages[0].duration, 10.25);
+    assert.equal(at(14).windows[0].item.id, 2);
+    assert.equal(engine.snapshot().windows[1].held, true);
+    assert.equal(at(18.2).page.id, 1);
+    assert.equal(at(18.3).page.id, 2);
+    engine.destroy();
+});
+
 test('Loop OFF ends exactly at total and Play restarts; next/previous and Stop are functional',()=>{
     const {engine,at}=clockFixture();engine.setLoop(false);engine.play();
     const ended=at(25);assert.equal(ended.state,'Ended');assert.equal(ended.time,20);assert.equal(ended.page.id,2);
