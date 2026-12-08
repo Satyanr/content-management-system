@@ -71,6 +71,19 @@ test('regular company dashboard ignores forged workspace and foreign data', func
         ->assertViewHas('deviceStats', fn ($stats) => $stats['total'] === 0)->assertSee($schedule->name)->assertDontSee('Secret foreign');
 });
 
+test('dashboard shared schedule excludes targeted rules and persistent changes', function () {
+    $shared = dashboardSchedule($this, 'Shared schedule');
+    $targeted = dashboardSchedule($this, 'Targeted override');
+    $targeted->update(['target_type' => 'device', 'target_ids' => [dashboardDevice($this, 'Target')->id], 'priority' => 50]);
+    $persistent = dashboardSchedule($this, 'Persistent change');
+    $persistent->update(['playback_mode' => 'persistent', 'priority' => 100]);
+
+    $this->get(route('admin.dashboard'))->assertOk()
+        ->assertViewHas('scheduled', fn ($schedule) => $schedule->is($shared))
+        ->assertViewHas('scheduleStats', ['active' => 3, 'upcoming' => 0])
+        ->assertDontSee('Targeted override')->assertDontSee('Persistent change');
+});
+
 test('selected super admin is scoped and All Companies only aggregates without global winner', function () {
     $this->user->assignRole(Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']));
     dashboardSchedule($this, 'Private A');

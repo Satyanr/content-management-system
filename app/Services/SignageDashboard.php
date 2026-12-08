@@ -44,27 +44,28 @@ class SignageDashboard
             $clock = app(ScheduleClock::class);
             $companies = $all ? Company::query()->where('is_active', true)->pluck('id') : collect($companyId ? [$companyId] : []);
             $stats = ['active' => 0, 'upcoming' => 0];
+            $until = $now->addDays(7);
             foreach ($companies as $id) {
-                foreach ($resolver->eligible($id) as $schedule) {
+                $schedules = $resolver->eligible($id);
+                foreach ($schedules as $schedule) {
                     if ($clock->activeAt($schedule, $now)) {
                         $stats['active']++;
-                    } elseif (collect($clock->occurrences($schedule, $now, $now->addDays(7)))->contains(fn ($interval) => $interval['start']->gt($now))) {
+                    } elseif (collect($clock->occurrences($schedule, $now, $until))->contains(fn ($interval) => $interval['start']->gt($now))) {
                         $stats['upcoming']++;
+                    }
+                }
+                if (! $all) {
+                    // Per-device schedules and persistent assignments depend on each player's plan.
+                    $shared = $schedules->filter(fn ($schedule) => $schedule->target_type === 'all' && $schedule->playback_mode !== 'persistent');
+                    $segments = $resolver->timelineForSchedules($shared, $now, $until);
+                    $data['scheduled'] = $segments[0]['schedule'] ?? null;
+                    $data['transition'] = $segments[1]['start'] ?? null;
+                    if ($data['scheduled']) {
+                        $data['scheduledWindow'] = collect($clock->occurrences($data['scheduled'], $now, $now->addSecond()))->first();
                     }
                 }
             }
             $data['scheduleStats'] = $stats;
-            if ($companyId !== null) {
-                $data['scheduled'] = $resolver->resolve($companyId, $now);
-                if ($data['scheduled']) {
-                    $data['scheduledWindow'] = collect($clock->occurrences($data['scheduled'], $now, $now->addSecond()))->first();
-                }
-                // A bounded planning horizon, never claim its end is a real transition.
-                $segments = $resolver->timeline($companyId, $now, $now->addDays(7));
-                if (count($segments) > 1) {
-                    $data['transition'] = $segments[0]['end'];
-                }
-            }
         }
         if (Gate::allows('activity_logs.view')) {
             $data['latestActivities'] = $scope(ActivityLog::query())->with('user')->latest()->limit(5)->get();

@@ -16,7 +16,7 @@ protocol.registerSchemesAsPrivileged([
 app.setAppUserModelId('id.cms.signage.player');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-    let window, runtime, blocker = null, statusTimer, integrityTimer;
+    let window, runtime, blocker = null, statusTimer, integrityTimer, quitting = false;
     const display = () => screen.getAllDisplays().find(d => d.id === runtime?.settings.displayId) ?? screen.getPrimaryDisplay();
     const releasePower = () => { if (blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; } };
     const publish = () => {
@@ -25,23 +25,41 @@ else {
         if (['scheduled','playing'].includes(snapshot.playback.state) && snapshot.playback.layout) { if (blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep'); } else releasePower();
         snapshot.displays = screen.getAllDisplays().map(d => ({ id: d.id, label: d.label || `Display ${d.id}`, width: d.size.width, height: d.size.height }));
         window.webContents.send('player:state', snapshot);
+        return snapshot;
     };
-    const applyWindow = () => {
+    const applyDisplay = () => {
         if (!window || window.isDestroyed()) return;
-        window.setKiosk(false); window.setFullScreen(false); window.setBounds(display().bounds);
-        window.setAlwaysOnTop(runtime.settings.alwaysOnTop); window.setFullScreen(true); window.setKiosk(runtime.settings.kiosk);
-        if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: runtime.settings.autoStart, path: process.execPath });
+        const target = display().bounds;
+        const bounds = window.getBounds();
+        const moved = ['x', 'y', 'width', 'height'].some(key => bounds[key] !== target[key]);
+        if (moved) {
+            if (window.isFullScreen()) window.setFullScreen(false);
+            window.setBounds(target);
+        }
+        if (window.isVisible() && !window.isFullScreen()) window.setFullScreen(true);
         publish();
     };
+    const applyWindowSettings = () => {
+        window.setAlwaysOnTop(runtime.settings.alwaysOnTop);
+        window.setMinimizable(!runtime.settings.kiosk);
+        if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: runtime.settings.autoStart, path: process.execPath });
+        applyDisplay();
+    };
     const createWindow = () => {
-        window = new BrowserWindow({ show: !hidden, width: 1280, height: 720, backgroundColor: '#050911', autoHideMenuBar: true,
+        window = new BrowserWindow({ ...display().bounds, frame: false, show: !hidden, backgroundColor: '#050911', autoHideMenuBar: true,
             webPreferences: { preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, devTools: !app.isPackaged, backgroundThrottling:false, autoplayPolicy: 'no-user-gesture-required' } });
         window.removeMenu();
+        window.on('close', event => {
+            if (runtime.settings.kiosk && !quitting) event.preventDefault();
+        });
         window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         window.webContents.on('will-navigate', event => event.preventDefault());
         window.webContents.on('will-attach-webview', event => event.preventDefault());
         window.webContents.on('before-input-event', (event, input) => {
-            if (input.control && input.alt && input.key.toLowerCase() === 'o' && input.type === 'keyDown') { event.preventDefault(); window.webContents.send('player:operator'); }
+            if (input.type === 'keyDown' && input.control && input.alt && (input.code === 'KeyO' || input.key.toLowerCase() === 'o')) {
+                event.preventDefault();
+                if (!input.isAutoRepeat) window.webContents.send('player:operator');
+            }
         });
         let failures = [];
         window.webContents.on('render-process-gone', () => {
@@ -50,9 +68,17 @@ else {
             if (failures.length <= 3) setTimeout(() => { if (!window.isDestroyed()) window.reload(); }, failures.length * 2000);
         });
         window.webContents.on('did-finish-load', publish);
-        void window.loadURL('signage://app/index.html'); applyWindow();
+        window.on('show', applyDisplay);
+        void window.loadURL('signage://app/index.html');
+        applyWindowSettings();
     };
-    app.on('second-instance', () => { if (window) { window.show(); window.focus(); } });
+    app.on('second-instance', () => {
+        if (!window || window.isDestroyed()) return;
+        if (window.isMinimized()) window.restore();
+        window.show();
+        window.focus();
+        applyDisplay();
+    });
     app.whenReady().then(async () => {
         runtime = new PlayerRuntime({ root: app.getPath('userData'), safeStorage, version: app.getVersion(), allowLocalHttp,
             display: () => ({ width: display().size.width * display().scaleFactor, height: display().size.height * display().scaleFactor }), notify: publish });
@@ -73,7 +99,7 @@ else {
         handler('playback-begin', input=>runtime.beginPlayback(input));
         handler('playback-checkpoint', input=>runtime.ledger.checkpoint(input.id,input.actual_played_ms));
         handler('playback-finish', input=>runtime.ledger.finish(input.id,input));
-        handler('status', () => { publish(); return runtime.snapshot(); });
+        handler('status', publish);
         handler('activate', async input => {
             if (!input || Object.keys(input).sort().join(',') !== 'code,origin' || typeof input.origin !== 'string' || input.origin.length > 2048 || typeof input.code !== 'string' || !/^[a-fA-F0-9-]{20,24}$/.test(input.code)) throw new Error('activation_input_invalid');
             await runtime.activate(input); return true;
@@ -88,19 +114,20 @@ else {
                 if (['kiosk', 'alwaysOnTop', 'autoStart', 'muted'].includes(key)) { if (typeof value !== 'boolean') throw new Error('settings_invalid'); }
                 else if (key === 'volume') { if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('settings_invalid'); }
                 else if (key === 'displayId') { if (value !== null && !screen.getAllDisplays().some(d => d.id === value)) throw new Error('settings_invalid'); }
+                else if (key === 'canvasFit') { if (!['cover', 'contain'].includes(value)) throw new Error('settings_invalid'); }
                 else if (key === 'pin') { if (typeof value !== 'string' || !/^\d{6,12}$/.test(value)) throw new Error('operator_pin_format'); }
                 else throw new Error('settings_invalid');
             }
-            await runtime.saveSettings(input); applyWindow(); return true;
+            await runtime.saveSettings(input); applyWindowSettings(); return true;
         });
         handler('restart', () => { if (!runtime.lock.unlocked) throw new Error('operator_locked'); app.relaunch(); app.quit(); return true; });
         createWindow();
         statusTimer = setInterval(publish, 1000);
         integrityTimer = setInterval(() => { void runtime.integrity().catch(error => runtime.error(error)); }, 15 * 60000);
-        for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, applyWindow);
-        powerMonitor.on('resume', () => { if (!runtime.blocked) runtime.schedule('sync', () => runtime.synchronize(), 500); publish(); });
+        for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, applyDisplay);
+        powerMonitor.on('resume', () => { if (!runtime.blocked) runtime.schedule('sync', () => runtime.synchronize(), 500); applyDisplay(); });
         powerMonitor.on('suspend', releasePower);
     }).catch(() => { app.exit(1); });
-    app.on('before-quit', () => { clearInterval(statusTimer); clearInterval(integrityTimer); releasePower(); runtime?.stop(); });
+    app.on('before-quit', () => { quitting = true; clearInterval(statusTimer); clearInterval(integrityTimer); releasePower(); runtime?.stop(); });
     app.on('window-all-closed', () => app.quit());
 }

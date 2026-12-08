@@ -30,3 +30,15 @@ it('links authenticated users to their permitted landing route', function () {
     $user = User::factory()->create();
     $this->actingAs($user)->get('/')->assertOk()->assertSee('href="'.route('account.pending').'"', false)->assertSee('Status Akun');
 });
+
+it('shows only explicitly configured checksum metadata for an available installer', function () {
+    $digest = str_repeat('a1', 32);
+    config(['player.windows_download_sha256' => $digest, 'player.windows_download_url' => null]);
+    $this->get('/')->assertOk()->assertDontSee('SHA-256');
+
+    config(['player.windows_download_url' => 'https://example.com/player.exe']);
+    $this->get('/')->assertOk()->assertSee(strtoupper($digest));
+
+    config(['player.windows_download_sha256' => 'invalid']);
+    $this->get('/')->assertOk()->assertDontSee('SHA-256')->assertSee('Download Windows Player');
+});

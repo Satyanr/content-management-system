@@ -19,16 +19,18 @@ npm.cmd start -- --allow-localhost-http
 
 Enter `http://127.0.0.1:8000`. The packaged application rejects HTTP even with this flag. Production requires valid HTTPS; no certificate verification bypass is implemented.
 
-Press **Ctrl+Alt+O** for operator settings. Set a 6–12 digit PIN, choose a display, enable auto-start after Windows login, and configure kiosk/topmost/audio. PIN unlock expires after five minutes; five failed attempts block for one minute. Restart, re-pair and manual sync are protected when PIN is configured. Kiosk/PIN are convenience controls, not OS security boundaries.
+Press **Ctrl+Alt+O** for operator settings. The Player opens fullscreen on the selected display, and **Fill screen** scales the playlist to the display edges. A different playlist aspect ratio can crop the edges. Select **Show entire playlist** to keep every part visible, with black bars where needed. The panel also controls kiosk, auto-start, audio and the optional 6–12 digit PIN.
+
+PIN unlock lasts five minutes. Five failed attempts block access for one minute. When a PIN is set, restart, re-pair and manual sync require an unlock.
 
 ```powershell
 npm.cmd test          # unit + integration/mock API
-npm.cmd run test:e2e  # hidden Electron tests on Windows
+npm.cmd run test:e2e  # Electron setup and visible fullscreen playback on Windows
 npm.cmd run pack      # unpacked executable
 npm.cmd run dist      # NSIS x64 installer, no publishing
 ```
 
-Installer: `dist/CMS-Signage-Player-2.0.0-x64-Setup.exe`. Build is unsigned unless your own valid signing certificate is configured. Installer/uninstaller, Start Menu entry and optional desktop shortcut settings are configured via electron-builder. Desktop shortcut is off by default. User data remains across upgrades and uninstall.
+Installer: `dist/CMS-Signage-Player-2.0.1-x64-Setup.exe`. Build is unsigned unless your own valid signing certificate is configured. Installer/uninstaller, Start Menu entry and optional desktop shortcut settings are configured via electron-builder. Desktop shortcut is off by default. User data remains across upgrades and uninstall.
 
 Version 2.0.0 requests Player API v2 for always-on primary Playlists, persistent/temporary schedule switching, per-item play limits, durable counters and Proof of Play uploads. Old v1 cached manifests remain supported; v1 API semantics stay unchanged. Update CMS and Player together. Media zoom/pan/fit uses the same shared Studio renderer. See [always-on and Proof of Play guide](../../docs/always-on-playlist-proof-of-play.md) and [UI transform guide](../../docs/ui-simplification-beginner-guide.md).
 

@@ -4,8 +4,8 @@ import { PlaybackRenderer } from '/playback/vendor/studio-playback-renderer.js';
 import { PlayerMetadataQueue } from '/playback/metadata.js';
 const $ = id => document.getElementById(id);
 let state, engine, renderer, pool, key, layout, latestPlayback=null,reporting=false,reportedKey=null, settingsDirty = false, repairing = false, audioVersion = 0;
+let displayOptionsKey;
 const cleanup = () => { pool?.destroy(); engine?.destroy(); renderer?.destroy(); pool = engine = renderer = null; };
-function scale() { if (!layout) return; const ratio = Math.min(innerWidth / layout.width, innerHeight / layout.height); Object.assign($('canvas').style, { width: layout.width * ratio + 'px', height: layout.height * ratio + 'px' }); }
 let playQueue=Promise.resolve();
 async function reportApplied(next){
     const receipt=next.key+'/'+next.revision;if(reporting || reportedKey===receipt)return;reporting=true;
@@ -18,7 +18,7 @@ async function play(next) {
     $('idle').hidden = !!layout; $('canvas').hidden = !layout;
     $('idle-title').textContent = ({ idle: 'Belum ada konten', playing:'Memutar Playlist', expired: 'Offline schedule expired', no_schedule: 'No scheduled content', no_package: 'Belum ada konten', clock_unavailable: 'Waiting for server time', reactivation_required: 'Device activation required' })[next.state] ?? 'Ready to connect';
     if (!layout) {if(next.schemaVersion===2)void reportApplied(next);return;}
-    scale();
+    $('canvas').style.setProperty('--canvas-ratio', layout.width / layout.height);
     renderer = new PlaybackRenderer($('canvas'), { restartOnCycle: next.schemaVersion===2, onError: src => engine?.setMetadata(src, { status: 'error' }), onBlocked: () => { $('connection').textContent = 'AUDIO BLOCKED — open settings and toggle mute'; } });
     const Engine=next.schemaVersion===2 ? DevicePlayback : PlaybackEngine;
     engine = new Engine(layout, {bridge:window.player,ready:zone=>{const entry=renderer?.entries.get(zone),node=entry?.node;return entry?.failed ? 'error' : !node ? false : node.tagName==='VIDEO' ? videoReady(entry) : node.complete && node.naturalWidth>0;},onChange: snapshot => {renderer?.render(snapshot, { width: layout.width, height: layout.height, muted: state.settings.muted, volume: state.settings.volume, audioVersion });if(next.schemaVersion===2 && reportedKey!==key+'/'+latestPlayback.revision && (snapshot.quotaEmpty || snapshot.windows.some(w=>{const e=renderer?.entries.get(w.zone.id),n=e?.node;return !e?.failed && (n?.tagName==='VIDEO'?n.readyState>=3&&!n.paused:n?.complete&&n?.naturalWidth>0);}))){void reportApplied(latestPlayback);}} });
@@ -30,17 +30,33 @@ async function play(next) {
 function update(next) {
     const audioChanged = state && (state.settings.muted !== next.settings.muted || state.settings.volume !== next.settings.volume);
     state = next; if (audioChanged) audioVersion++;
+    $('screen').dataset.canvasFit = next.settings.canvasFit;
     $('setup').hidden = next.configured && next.playback.state !== 'reactivation_required' && !repairing;
     $('activate').disabled = next.configured && !next.operatorUnlocked;
+    $('connection').hidden = !!next.playback.layout;
     $('connection').textContent = `${next.online ? 'ONLINE' : 'OFFLINE'} · ${next.playback.state.replaceAll('_', ' ').toUpperCase()}`;
-    playQueue=playQueue.then(()=>play(next.playback)).catch(()=>{key=null;$('connection').textContent='PLAYBACK LEDGER ERROR - playback paused';});
+    playQueue=playQueue.then(()=>play(next.playback)).catch(()=>{key=null;$('connection').hidden=false;$('connection').textContent='PLAYBACK LEDGER ERROR - playback paused';});
     const rows = { Device: next.deviceId ?? 'Not paired', CMS: next.cmsUrl || 'Not configured', Connection: next.online ? 'Online' : 'Offline', Schedule: next.playback.schedule?.name ?? 'None', Playlist: next.playback.layout?.name ?? 'None', Revision: next.revision ?? 'None', 'Last successful sync': next.lastSync ?? 'Never', 'Cache size': (next.cacheBytes / 1024 ** 2).toFixed(1) + ' MiB', Version: next.version, 'Last error': next.lastError ?? 'None' };
     $('status').replaceChildren(...Object.entries(rows).flatMap(([name, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; dd.textContent = value; return [dt, dd]; }));
     $('unlock-form').hidden = next.operatorUnlocked; $('settings-form').hidden = !next.operatorUnlocked;
     for (const id of ['sync', 'restart', 'repair']) $(id).disabled = !next.operatorUnlocked;
     if (!settingsDirty) {
         $('kiosk').checked = next.settings.kiosk; $('top').checked = next.settings.alwaysOnTop; $('autostart').checked = next.settings.autoStart; $('muted').checked = next.settings.muted; $('volume').value = next.settings.volume;
-        if (next.displays) { $('display').replaceChildren(...next.displays.map(display => { const option = document.createElement('option'); option.value = display.id; option.textContent = `${display.label} · ${display.width} × ${display.height}`; return option; })); $('display').value = next.settings.displayId ?? next.displays[0]?.id; }
+        $('canvas-fit').value = next.settings.canvasFit;
+        if (next.displays) {
+            const savedId = next.settings.displayId;
+            const unavailable = savedId !== null && !next.displays.some(display => display.id === savedId);
+            const optionsKey = JSON.stringify([next.displays, unavailable ? savedId : null]);
+            if (displayOptionsKey !== optionsKey) {
+                const options = [new Option('Primary display', ''), ...next.displays.map(display =>
+                    new Option(`${display.label} · ${display.width} × ${display.height}`, display.id)
+                )];
+                if (unavailable) options.push(new Option('Saved display unavailable (using primary)', savedId));
+                $('display').replaceChildren(...options);
+                displayOptionsKey = optionsKey;
+            }
+            $('display').value = savedId ?? '';
+        }
     }
 }
 async function run(promise, errorId = 'operation-error') { const result = await promise; $(errorId).textContent = result.ok ? '' : result.error.replaceAll('_', ' '); return result; }
@@ -49,10 +65,35 @@ const operator = () => { $('operator').hidden = !$('operator').hidden; };
 $('setup-operator').onclick = operator; $('close').onclick = operator;
 $('unlock-form').onsubmit = async event => { event.preventDefault(); await run(window.player.unlock($('unlock-pin').value)); $('unlock-pin').value = ''; };
 $('settings-form').oninput = () => { settingsDirty = true; };
-$('settings-form').onsubmit = async event => { event.preventDefault(); const input = { kiosk: $('kiosk').checked, alwaysOnTop: $('top').checked, autoStart: $('autostart').checked, muted: $('muted').checked, volume: Number($('volume').value), displayId: Number($('display').value) }; if ($('new-pin').value) input.pin = $('new-pin').value; const result = await run(window.player.settings(input)); $('new-pin').value = ''; if (result.ok) settingsDirty = false; };
+$('settings-form').onsubmit = async event => {
+    event.preventDefault();
+    const fields = $('settings-fields');
+    if (fields.disabled) return;
+    const input = {
+        kiosk: $('kiosk').checked,
+        alwaysOnTop: $('top').checked,
+        autoStart: $('autostart').checked,
+        muted: $('muted').checked,
+        volume: Number($('volume').value),
+        canvasFit: $('canvas-fit').value,
+    };
+    const selectedDisplay = $('display').selectedOptions[0];
+    if (selectedDisplay?.value === '') input.displayId = null;
+    else if (selectedDisplay && state.displays?.some(display => String(display.id) === selectedDisplay.value)) input.displayId = Number(selectedDisplay.value);
+    if ($('new-pin').value) input.pin = $('new-pin').value;
+    fields.disabled = true;
+    settingsDirty = true;
+    try {
+        const result = await run(window.player.settings(input));
+        if (result.ok) settingsDirty = false;
+    } finally {
+        $('new-pin').value = '';
+        fields.disabled = false;
+    }
+};
 $('sync').onclick = () => run(window.player.sync()); $('restart').onclick = () => run(window.player.restart());
 $('repair').onclick = () => { if (confirm('Re-pair with a newly issued code? The current identity will be replaced only after successful secure storage.')) { repairing = true; $('origin').value = state.cmsUrl; $('setup').hidden = false; $('operator').hidden = true; } };
 const unsubscribe = window.player.onState(update), unsubscribeOperator = window.player.onOperator(operator);
-window.addEventListener('resize', scale); window.addEventListener('beforeunload', () => { unsubscribe(); unsubscribeOperator(); cleanup(); });
+window.addEventListener('beforeunload', () => { unsubscribe(); unsubscribeOperator(); cleanup(); });
 window.addEventListener('online', () => { void window.player.reconnect(); });
 void window.player.status().then(result => { if (result.ok) update(result.value); });

@@ -1,9 +1,10 @@
 @php
     $settingCompanyId = auth()->user()?->hasRole('super-admin') ? null : auth()->user()?->company_id;
+    $appName = config('app.name', 'CMS Digital Signage');
 
     $cmsAppName = app(\App\Services\SettingService::class)->get(
         key: 'app_name',
-        default: config('app.name', 'Digital Signage CMS'),
+        default: $appName === 'Laravel' ? 'CMS Digital Signage' : $appName,
         companyId: $settingCompanyId,
     );
     $navGroups = app(\App\Services\SidebarMenuService::class)->groups();

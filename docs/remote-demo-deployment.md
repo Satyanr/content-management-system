@@ -26,7 +26,7 @@ For a longer independent test, use a separate Always Free eligible VM and isolat
 
 ## Windows installer release workflow (manual)
 
-No published release asset is assumed. Build or locate the intended 2.0.0 x64 installer in a controlled environment; verify its provenance and run `Get-FileHash -Algorithm SHA256 <installer>` on Windows. The digest must equal `5A9A5F8947200828E72841F747FD25616B5163A34CB7FECFFC2E1756F041A45D`. If it differs, stop: do not publish or use the displayed checksum until the artifact and release metadata are reconciled. The build may be unsigned; disclose signing status and validate it independently. After separate owner authorization, create the appropriate GitHub Release manually, upload only the verified installer, download the published asset and verify its digest again. Set `PLAYER_WINDOWS_DOWNLOAD_URL` to that exact HTTPS asset URL, clear/rebuild Laravel configuration cache, and verify the landing link and downloaded hash. URL syntax validation alone does not verify the file or availability; the operator is responsible for verification. Never publish credentials, `.env`, journals, caches or private media.
+Build the x64 installer in a controlled environment, confirm its version and signing status, and record its digest with `Get-FileHash -Algorithm SHA256 <installer>`. After release approval, upload the verified installer and confirm that the published download returns the same digest. Set `PLAYER_WINDOWS_DOWNLOAD_URL` to the exact HTTPS asset URL and `PLAYER_WINDOWS_DOWNLOAD_SHA256` to its verified digest. Rebuild the Laravel configuration cache and check that the link and checksum on the public page match the release.
 
 ## Remote-device acceptance checklist
 

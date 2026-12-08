@@ -13,7 +13,7 @@ export class PlayerRuntime {
     constructor({ root, safeStorage, version, allowLocalHttp = false, display = () => ({ width: 1920, height: 1080 }), notify = () => {} }) {
         Object.assign(this, { root, version, allowLocalHttp, display, notify });
         this.vault = new CredentialVault(root, safeStorage); this.store = new ContentStore(path.join(root, 'content')); this.clock = new ServerClock(); this.logger = new SafeLogger(path.join(root, 'logs'));
-        this.state = { online: false, lastError: null, lastSync: null, cacheBytes: 0 }; this.settings = { kiosk: false, alwaysOnTop: false, autoStart: false, displayId: null, muted: true, volume: 0.5 };
+        this.state = { online: false, lastError: null, lastSync: null, cacheBytes: 0 }; this.settings = { kiosk: false, alwaysOnTop: false, autoStart: false, displayId: null, canvasFit: 'cover', muted: true, volume: 0.5 };
         this.ledger=new PlaybackLedger(path.join(root,'playback'),{utc:()=>this.clock.now()??Date.now()});
         this.timers = new Map(); this.stopped = false; this.blocked = false;
     }
@@ -22,6 +22,7 @@ export class PlayerRuntime {
         const saved = await readJson(path.join(this.root, 'settings.json'), {});
         for (const name of ['kiosk', 'alwaysOnTop', 'autoStart', 'muted']) if (typeof saved[name] === 'boolean') this.settings[name] = saved[name];
         if (Number.isSafeInteger(saved.displayId)) this.settings.displayId = saved.displayId;
+        if (saved.canvasFit === 'contain') this.settings.canvasFit = 'contain';
         if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) this.settings.volume = saved.volume;
         const pin = saved.pin && /^[a-f0-9]{64}$/.test(saved.pin.hash ?? '') && /^[a-f0-9]{32}$/.test(saved.pin.salt ?? '') ? saved.pin : null;
         this.lock = new OperatorLock(pin);

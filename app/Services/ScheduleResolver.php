@@ -116,10 +116,14 @@ class ScheduleResolver
     /** Winner segments, including gaps, from the same choose/activeAt logic as resolve(). */
     public function timeline(int $companyId, CarbonImmutable $from, CarbonImmutable $to): array
     {
+        return $this->timelineForSchedules($this->eligible($companyId), $from, $to);
+    }
+
+    public function timelineForSchedules(Collection $schedules, CarbonImmutable $from, CarbonImmutable $to): array
+    {
         if (! $to->gt($from)) {
             return [];
         }
-        $schedules = $this->eligible($companyId);
         $clock = app(ScheduleClock::class);
         $points = [$from->timestamp => $from, $to->timestamp => $to];
         foreach ($schedules as $schedule) {

@@ -28,7 +28,11 @@ Route::get('/', function () {
         && ! isset($parts['user']) && ! isset($parts['pass'])
         ? $url : null;
 
-    return view('welcome', compact('downloadUrl'));
+    $checksum = config('player.windows_download_sha256');
+    $downloadChecksum = $downloadUrl && is_string($checksum) && preg_match('/\A[0-9a-f]{64}\z/i', $checksum)
+        ? strtoupper($checksum) : null;
+
+    return view('welcome', compact('downloadUrl', 'downloadChecksum'));
 })->name('home');
 
 Route::middleware(['auth', 'verified', 'cms.maintenance', 'permission:dashboard.view', 'login.activity', 'company.active'])

@@ -1,7 +1,7 @@
 <header class="admin-topbar border-b border-slate-200 bg-white/95">
-    <div class="flex min-h-20 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div class="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
-            <button x-ref="sidebarToggle" type="button" @click="toggleSidebar()" aria-label="Buka/tutup navigasi" aria-controls="admin-sidebar" :aria-expanded="mobileOpen || !sidebarCollapsed" title="Buka/tutup navigasi" class="rounded-xl p-3 text-slate-500 hover:bg-slate-100"><x-studio-icon name="menu" class="h-5 w-5"/></button>
+            <button x-ref="sidebarToggle" type="button" @click="toggleSidebar()" aria-label="Buka/tutup navigasi" aria-controls="admin-sidebar" :aria-expanded="desktop ? !sidebarCollapsed : mobileOpen" title="Buka/tutup navigasi" class="rounded-lg p-3 text-slate-600 hover:bg-slate-100"><x-studio-icon name="menu" class="h-5 w-5"/></button>
             <nav aria-label="Breadcrumb" class="min-w-0 text-sm"><span class="hidden text-slate-400 sm:inline">CMS <span class="mx-2">/</span></span><span class="font-medium text-slate-800">{{ $currentPage }}</span></nav>
         </div>
         <div class="order-2 flex items-center gap-2">
