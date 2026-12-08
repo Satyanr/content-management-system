@@ -1,7 +1,7 @@
-<div x-ref="previewDialog" x-cloak x-show="preview" class="fixed inset-0 z-50 flex h-screen flex-col overflow-hidden bg-slate-950" role="dialog" aria-modal="true" aria-label="Pratinjau Playback"
+<div x-ref="previewDialog" x-cloak x-show="preview" class="fixed inset-0 z-50 flex h-screen flex-col overflow-hidden studio-preview-dialog" role="dialog" aria-modal="true" aria-label="Pratinjau Playback"
     @keydown.tab="trapPreviewFocus($event)">
-    <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 p-4">
-        <div class="min-w-0"><h2 class="truncate font-semibold">Pratinjau Playback - {{ $playlist->name }}</h2><p class="text-xs text-slate-400" x-text="(playback.page?.name || 'No Page') + ' / Saved configuration / ' + (playbackManifest?.width || 0) + ' x ' + (playbackManifest?.height || 0) + ' px'"></p></div>
+    <header class="flex shrink-0 items-center justify-between gap-4 border-b studio-rule p-4">
+        <div class="min-w-0"><h2 class="truncate font-semibold">Pratinjau Playback - {{ $playlist->name }}</h2><p class="text-xs studio-muted" x-text="(playback.page?.name || 'No Page') + ' / Saved configuration / ' + (playbackManifest?.width || 0) + ' x ' + (playbackManifest?.height || 0) + ' px'"></p></div>
         <div class="flex gap-2"><button type="button" @click="enterFullscreen()" :disabled="!fullscreenSupported" class="studio-button">Fullscreen</button><button x-ref="closePreview" type="button" class="studio-button" @click="closePreview()"><x-studio-icon name="close" />Tutup</button></div>
     </header>
     <div x-ref="previewArea" class="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">

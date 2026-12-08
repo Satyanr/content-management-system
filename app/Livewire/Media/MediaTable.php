@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Media;
 
+use App\Models\Company;
 use App\Models\MediaAsset;
 use App\Models\PlaylistZoneItem;
 use App\Models\MediaFolder;
@@ -519,6 +520,9 @@ class MediaTable extends Component
         Gate::authorize('media.view');
 
         $companyId = $workspaceService->companyId();
+        $storageCompany = $companyId
+            ? Company::query()->withSum('mediaAssets as storage_used_bytes', 'size')->find($companyId)
+            : null;
 
         $folders = MediaFolder::query()
             ->forCompany($companyId)
@@ -572,6 +576,7 @@ class MediaTable extends Component
 
             'moveFolders' => $moveFolders,
 
+            'storageCompany' => $storageCompany,
             'isAllCompanies' => $workspaceService->isAllCompanies(),
         ]);
     }

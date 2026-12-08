@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PlayerRuntime } from './runtime.js';
 import { uiResponse, mediaResponse } from './protocol.js';
+import { ApiError } from '../services/api/client.js';
 
 const flags = new Set(process.argv);
 const testPath = process.argv.find(arg => arg.startsWith('--test-data-dir='));
@@ -80,8 +81,17 @@ else {
         applyDisplay();
     });
     app.whenReady().then(async () => {
+        // Chromium handles CMS traffic separately from the renderer's blocked network session.
+        const deviceSession = session.fromPartition('signage-device-api', { cache: false });
+        const fetcher = (url, options) => deviceSession.fetch(url, {
+            ...options, credentials: 'omit', bypassCustomProtocolHandlers: true,
+        }).catch(error => {
+            // Electron rejects a manual redirect instead of returning its HTTP response.
+            if (error.message === 'Redirect was cancelled') throw new ApiError('redirect_rejected');
+            throw error;
+        });
         runtime = new PlayerRuntime({ root: app.getPath('userData'), safeStorage, version: app.getVersion(), allowLocalHttp,
-            display: () => ({ width: display().size.width * display().scaleFactor, height: display().size.height * display().scaleFactor }), notify: publish });
+            fetcher, display: () => ({ width: display().size.width * display().scaleFactor, height: display().size.height * display().scaleFactor }), notify: publish });
         await runtime.init();
         protocol.handle('signage', uiResponse);
         protocol.handle('signage-media', request => mediaResponse(request, runtime));

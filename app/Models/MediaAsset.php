@@ -38,19 +38,24 @@ class MediaAsset extends Model
 
     public function getSizeFormattedAttribute(): string
     {
-        if ($this->size >= 1073741824) {
-            return number_format($this->size / 1073741824, 2) . ' GB';
+        return self::formatSize((int) $this->size);
+    }
+
+    public static function formatSize(int $bytes): string
+    {
+        if ($bytes >= Company::BYTES_PER_GB) {
+            return number_format($bytes / Company::BYTES_PER_GB, 2) . ' GB';
         }
 
-        if ($this->size >= 1048576) {
-            return number_format($this->size / 1048576, 2) . ' MB';
+        if ($bytes >= 1048576) {
+            return number_format($bytes / 1048576, 2) . ' MB';
         }
 
-        if ($this->size >= 1024) {
-            return number_format($this->size / 1024, 2) . ' KB';
+        if ($bytes >= 1024) {
+            return number_format($bytes / 1024, 2) . ' KB';
         }
 
-        return $this->size . ' B';
+        return $bytes . ' B';
     }
 
     public function scopeForCompany($query, ?int $companyId)

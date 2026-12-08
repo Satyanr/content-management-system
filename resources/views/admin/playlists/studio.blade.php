@@ -7,7 +7,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="bg-slate-950 font-sans antialiased">
+<body class="bg-violet-50 font-sans antialiased">
     @livewire('playlists.playlist-studio', ['playlistId' => $playlist->id])
     <x-cms.welcome-guide />
     @livewireScriptConfig

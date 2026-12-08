@@ -19,6 +19,9 @@
                 <x-cms.table-header>Email</x-cms.table-header>
                 <x-cms.table-header>Phone</x-cms.table-header>
                 <x-cms.table-header>Status</x-cms.table-header>
+                @if ($canManageStorage)
+                    <x-cms.table-header>Penyimpanan</x-cms.table-header>
+                @endif
                 <x-cms.table-header align="right">Action</x-cms.table-header>
             </tr>
         </x-slot>
@@ -36,6 +39,11 @@
                         <x-cms.badge color="red">Inactive</x-cms.badge>
                     @endif
                 </x-cms.table-cell>
+                @if ($canManageStorage)
+                    <x-cms.table-cell>
+                        <x-cms.storage-usage :used="$company->storage_used_bytes" :limit="$company->storage_limit_bytes" compact />
+                    </x-cms.table-cell>
+                @endif
                 <x-cms.table-cell align="right" class="space-x-2">
                     @can('companies.edit')
                         <x-cms.action-link wire:click="edit({{ $company->id }})">
@@ -52,7 +60,7 @@
                 </x-cms.table-cell>
             </x-cms.table-row>
         @empty
-            <x-cms.empty-state colspan="6" message="No companies found." />
+            <x-cms.empty-state :colspan="$canManageStorage ? 7 : 6" message="No companies found." />
         @endforelse
     </x-cms.table>
 
@@ -76,6 +84,19 @@
                 <x-cms.input label="Email" name="email" type="email" wire:model="email" />
 
                 <x-cms.input label="Phone" name="phone" wire:model="phone" />
+
+                @if ($canManageStorage)
+                    <div>
+                        <label for="company-storage-limit" class="mb-2 block text-sm font-medium text-gray-900">
+                            Batas penyimpanan (GB)
+                        </label>
+                        <x-cms.input id="company-storage-limit" name="storageLimitGb" type="number" wire:model="storageLimitGb"
+                            min="1" step="1" required aria-describedby="company-storage-limit-help" />
+                        <p id="company-storage-limit-help" class="mt-1 text-xs text-slate-600">
+                            Jika pemakaian sudah mencapai batas, unggahan baru diblokir dan media lama tetap tersimpan.
+                        </p>
+                    </div>
+                @endif
 
                 <x-cms.checkbox label="Active" name="is_active" wire:model="is_active" />
             </div>

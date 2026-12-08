@@ -27,7 +27,7 @@
     @livewireStyles
 </head>
 
-<body x-data="adminNavigation" data-user-id="{{ auth()->id() }}" :class="{ 'is-collapsed': sidebarCollapsed }" @keydown.escape.window="if (mobileOpen) closeDrawer()" class="admin-shell bg-slate-50 text-slate-800 antialiased">
+<body x-data="adminNavigation" data-user-id="{{ auth()->id() }}" :class="{ 'is-collapsed': sidebarCollapsed }" @keydown.escape.window="if (mobileOpen) closeDrawer()" @class(['admin-shell text-slate-800 antialiased', 'dashboard-shell' => request()->routeIs('admin.dashboard')])>
 
     @include('components.admin.topbar')
 

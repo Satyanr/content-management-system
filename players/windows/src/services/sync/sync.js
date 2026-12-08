@@ -18,18 +18,32 @@ export async function download(api, store, asset, revision, signal) {
     if (response.status === 206 && (!offset || response.headers.get('content-range') !== `bytes ${offset}-${asset.size - 1}/${asset.size}`)) { await response.body?.cancel(); throw new ApiError('download_range_invalid'); }
     if (response.status === 200) offset = 0;
     if (response.headers.has('content-length') && Number(response.headers.get('content-length')) !== asset.size - offset) { await response.body?.cancel(); throw new ApiError('download_size_invalid'); }
-    const file = await open(partial, offset ? 'a' : 'w', 0o600);
+    const reader = response.body?.getReader();
+    if (!reader) throw new ApiError('download_interrupted');
+    let file;
     let written = offset;
     try {
-        for await (const chunk of response.body) {
+        file = await open(partial, offset ? 'a' : 'w', 0o600);
+        for (;;) {
+            const { done, value: chunk } = await reader.read().catch(() => {
+                throw new ApiError(signal?.aborted ? 'cancelled' : 'download_interrupted');
+            });
             if (signal?.aborted) throw new ApiError('cancelled');
+            if (done) break;
             if (written + chunk.length > asset.size) throw new ApiError('download_size_invalid');
             let cursor = 0;
-            while (cursor < chunk.length) { const result = await file.write(chunk, cursor, chunk.length - cursor); cursor += result.bytesWritten; }
+            while (cursor < chunk.length) {
+                const { bytesWritten } = await file.write(chunk, cursor, chunk.length - cursor);
+                if (!bytesWritten) throw new ApiError('download_write_failed');
+                cursor += bytesWritten;
+            }
             written += chunk.length;
         }
         await file.sync();
-    } finally { await file.close(); }
+    } finally {
+        await reader.cancel().catch(() => {});
+        await file?.close();
+    }
     if (written !== asset.size) throw new ApiError('download_interrupted');
     if (await digest(partial) !== hash) { await rm(partial, { force: true }); throw new ApiError('download_checksum_invalid'); }
     await rename(partial, final);
@@ -54,12 +68,18 @@ export class SyncManager {
             if (staging) this.onState(true);
             await this.store.reserve(manifest);
             const assets = [...new Map(manifest.media.map(asset => [asset.checksum.value, asset])).values()];
-            let index = 0;
+            let index = 0, failure;
             const workers = Array.from({ length: 2 }, async () => {
-                while (index < assets.length && !signal.aborted) await download(this.api, this.store, assets[index++], manifest.revision, signal);
+                try {
+                    while (index < assets.length && !signal.aborted) await download(this.api, this.store, assets[index++], manifest.revision, signal);
+                } catch (error) {
+                    failure ??= error;
+                    this.controller.abort();
+                }
             });
-            const results = await Promise.allSettled(workers.map(p => p.catch(error => { this.controller.abort(); throw error; })));
-            const failure = results.find(r => r.status === 'rejected'); if (failure) throw failure.reason;
+            await Promise.all(workers);
+            if (failure) throw failure;
+            if (signal.aborted) throw new ApiError('cancelled');
             const confirmSent = this.clock.monotonic();
             const confirmed = await this.api.json('/api/device/manifest', { signal });
             const confirmReceived = this.clock.monotonic();

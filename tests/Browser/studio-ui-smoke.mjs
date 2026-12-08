@@ -51,6 +51,16 @@ try{
     for(const id of Object.keys(resizeBefore.zones).filter(id=>Number(id)!==resizeId))for(const field of ['x','y','width','height'])if(resized.zones[id][field]!==resizeBefore.zones[id][field])throw Error('Resize changed another Window');
     await page.getByRole('button',{name:'Timeline + Buka'}).click();await page.reload();await ready();if(!(await state()).timeline)throw Error('Panel preference did not persist');
     await page.getByRole('button',{name:'? Bantuan',exact:true}).click();await guide.waitFor({state:'visible'});if(!await guide.getByRole('checkbox').isChecked())throw Error('Persistent per-account preference failed');await guide.getByRole('button',{name:'Mulai Menggunakan'}).click();
+    await page.setViewportSize({width:390,height:844});
+    const mobilePanels = page.getByRole('navigation', { name: 'Panel Studio' });
+    await mobilePanels.getByRole('button', { name: 'Page & Media' }).click();
+    await page.getByRole('heading', { name: 'Pustaka Media' }).waitFor();
+    await page.getByRole('button', { name: 'Pengaturan Page' }).first().click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('x-ref') === 'pageName');
+    await mobilePanels.getByRole('button', { name: 'Kanvas' }).click();
+    await page.getByRole('main', { name: 'Canvas workspace' }).waitFor();
+    if (await page.getByRole('heading', { name: 'Pustaka Media' }).isVisible()) throw Error('Mobile library covers the canvas');
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Mobile Studio has horizontal page overflow');
     const extra=await context.newPage();await extra.goto(base+'/admin/dashboard');if(await extra.getByRole('dialog',{name:'Dari media ke layar, selangkah demi selangkah'}).isVisible())throw Error('Never-show preference ignored in new session');
     if(errors.length)throw Error('Browser errors: '+errors.join(';'));
     console.log(JSON.stringify({passed:true,guide:true,focusTrap:true,help:true,persistentPreference:true,parallelWindows:count+2,sequentialMedia:true,transformReload:true,geometryPreserved:true,mouseResize:true,otherWindowsPreserved:true,panelPreference:true,screenshots:['docs/screenshots/welcome-guide.png','docs/screenshots/studio-simple.png']}));

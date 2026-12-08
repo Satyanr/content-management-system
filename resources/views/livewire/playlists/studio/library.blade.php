@@ -1,31 +1,61 @@
-<h2 class="mb-1 text-sm font-semibold">Pustaka Media</h2>
-<p class="mb-4 text-xs leading-relaxed text-slate-400">Tarik media ke kanvas untuk tampil bersamaan di Window baru. Tambahkan ke Window yang dipilih untuk urutan bergantian.</p>
-@can('playlists.edit')<button type="button" @click="createWindow()" :disabled="busy || !pageId" class="studio-button mb-3 w-full justify-center">+ Tambah Window Baru</button>@endcan
+<div class="mb-3 flex items-center gap-2">
+    <x-studio-icon name="image" class="studio-accent" />
+    <h2 class="text-sm font-semibold">Pustaka Media</h2>
+</div>
+
+@can('playlists.edit')
+    <button type="button" @click="createWindow()" :disabled="busy || !pageId" class="studio-button mb-3 w-full justify-center">
+        <x-studio-icon name="plus" /><span><span class="sr-only">+ </span>Tambah Window Baru</span>
+    </button>
+@endcan
+
 @can('media.view')
-    <label class="sr-only" for="studio-search">Search media</label>
-    <input id="studio-search" type="search" wire:model.live.debounce.300ms="mediaSearch" placeholder="Cari gambar atau video..." maxlength="200" class="studio-input mb-3" />
-    <label class="sr-only" for="studio-filter">Media type</label>
-    <select id="studio-filter" wire:model.live="mediaType" class="studio-input mb-4"><option value="">Gambar & video</option><option value="image">Gambar</option><option value="video">Video</option></select>
-    <div class="grid grid-cols-2 gap-2" wire:loading.class="opacity-50" wire:target="mediaSearch,mediaType,gotoPage">
+    <div class="relative mb-2">
+        <label class="sr-only" for="studio-search">Cari media</label>
+        <x-studio-icon name="search" class="pointer-events-none absolute left-2.5 top-2.5 studio-muted" />
+        <input id="studio-search" type="search" wire:model.live.debounce.300ms="mediaSearch" placeholder="Cari gambar atau video" maxlength="200" class="studio-input !pl-8 !text-xs" />
+    </div>
+    <label class="sr-only" for="studio-filter">Jenis media</label>
+    <select id="studio-filter" wire:model.live="mediaType" class="studio-input mb-3 !text-xs">
+        <option value="">Gambar &amp; video</option><option value="image">Gambar</option><option value="video">Video</option>
+    </select>
+
+    <div class="space-y-2" wire:loading.class="opacity-50" wire:target="mediaSearch,mediaType,gotoPage">
         @forelse ($media as $asset)
-            <article draggable="{{ auth()->user()->can('playlists.edit') ? 'true' : 'false' }}" @dragstart="startMedia($event, { id: {{ $asset->id }}, width: {{ (int) $asset->width }}, height: {{ (int) $asset->height }} })" @dragend="endMedia()" wire:key="studio-media-{{ $asset->id }}" class="min-w-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-800">
-                <div class="flex h-20 items-center justify-center bg-slate-950">
-                    @if ($asset->type === 'image') <img draggable="false" src="{{ $asset->url }}" alt="" loading="lazy" class="h-full w-full object-contain" />
-                    @else <x-studio-icon name="video" class="h-7 w-7 text-slate-400" /> @endif
+            <article draggable="{{ auth()->user()->can('playlists.edit') ? 'true' : 'false' }}" @dragstart="startMedia($event, { id: {{ $asset->id }}, width: {{ (int) $asset->width }}, height: {{ (int) $asset->height }} })" @dragend="endMedia()" wire:key="studio-media-{{ $asset->id }}" class="min-w-0 rounded-xl border studio-rule studio-subtle p-2 {{ auth()->user()->can('playlists.edit') ? 'cursor-grab' : '' }}">
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <div class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-violet-100 text-violet-800">
+                        @if ($asset->type === 'image')
+                            <img draggable="false" src="{{ $asset->url }}" alt="" loading="lazy" class="h-full w-full object-cover" />
+                        @else
+                            <x-studio-icon name="video" class="h-5 w-5" />
+                        @endif
+                    </div>
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-semibold" title="{{ $asset->title }}">{{ $asset->title }}</p>
+                        <p class="mt-1 text-[11px] studio-muted">{{ $asset->type === 'image' ? 'Gambar' : 'Video' }} &middot; {{ $asset->size_formatted }}</p>
+                    </div>
                 </div>
-                <div class="p-2"><p class="truncate text-xs" title="{{ $asset->title }}">{{ $asset->title }}</p><p class="mt-1 text-[10px] uppercase tracking-wide text-slate-500">{{ $asset->type }} / {{ $asset->size_formatted }}</p></div>
                 @can('playlists.edit')
-                    <button type="button" :disabled="busy" @click="createMediaWindow({ id: {{ $asset->id }}, width: {{ (int) $asset->width }}, height: {{ (int) $asset->height }} })" title="Tampil bersamaan dengan Window lain" class="studio-button m-1 !px-1 !text-[10px]">Buat Window Baru</button>
-                    <button type="button" x-cloak x-show="selectedZoneId" :disabled="busy" @click="addMediaToSelected({{ $asset->id }})" title="Diputar bergantian dalam urutan Window ini" class="studio-button m-1 !px-1 !text-[10px]">Tambahkan ke Window Ini</button>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        <button type="button" :disabled="busy || !pageId" @click="createMediaWindow({ id: {{ $asset->id }}, width: {{ (int) $asset->width }}, height: {{ (int) $asset->height }} })" title="Tampil bersamaan dengan Window lain" class="studio-button">
+                            <x-studio-icon name="plus" /> Buat Window Baru
+                        </button>
+                        <button type="button" x-cloak x-show="selectedZoneId" :disabled="busy" @click="addMediaToSelected({{ $asset->id }})" title="Diputar bergantian dalam urutan Window ini" class="studio-button studio-accent">Tambahkan ke Window Ini</button>
+                    </div>
                 @endcan
             </article>
-        @empty <p class="col-span-2 rounded border border-dashed border-slate-700 p-5 text-center text-xs text-slate-400">Belum ada media yang cocok. Unggah file di Pustaka Media atau ubah pencarian.</p> @endforelse
+        @empty
+            <p class="rounded-xl border border-dashed studio-rule studio-subtle p-4 text-xs studio-muted">Belum ada media yang cocok. Ubah pencarian atau unggah file melalui menu Konten.</p>
+        @endforelse
     </div>
     @if ($media->hasPages())
-        <div class="mt-4 flex items-center justify-between gap-2 text-xs">
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <button type="button" wire:click="previousPage('mediaPage')" @disabled($media->onFirstPage()) class="studio-button">Sebelumnya</button>
-            <span>{{ $media->currentPage() }}/{{ $media->lastPage() }}</span>
+            <span class="studio-muted">{{ $media->currentPage() }}/{{ $media->lastPage() }}</span>
             <button type="button" wire:click="nextPage('mediaPage')" @disabled(!$media->hasMorePages()) class="studio-button">Berikutnya</button>
         </div>
     @endif
-@else <p class="rounded-lg border border-slate-700 p-4 text-xs text-slate-400">Anda belum memiliki izin melihat media. Hubungi admin.</p> @endcan
+@else
+    <p class="rounded-xl border studio-rule studio-subtle p-3 text-xs studio-muted">Anda belum memiliki izin melihat media.</p>
+@endcan

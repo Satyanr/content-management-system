@@ -77,7 +77,7 @@ export function studioInteractions() {
         },
         windowStyle(id) {
             const z = this.selectedZoneId===id && this.zoneDirty ? this.zoneForm : this.zones[id];
-            return z ? { left: z.x + 'px', top: z.y + 'px', width: z.width + 'px', height: z.height + 'px', zIndex: z.z_index, display: z.is_visible ? '' : 'none', outline: this.selectedZoneId === id ? `${2 / this.scale}px solid #22d3ee` : '1px solid #64748b' } : {};
+            return z ? { left: z.x + 'px', top: z.y + 'px', width: z.width + 'px', height: z.height + 'px', zIndex: z.z_index, display: z.is_visible ? '' : 'none', outline: this.selectedZoneId === id ? `${2 / this.scale}px solid #a88bf5` : '1px solid #827492' } : {};
         },
         fitMedia(id) { return this.editorMediaStyle?.(id) ?? { objectFit: objectFit(this.zones[id]?.fit_mode), width: '100%', height: '100%' }; },
         startMedia(event, media) {

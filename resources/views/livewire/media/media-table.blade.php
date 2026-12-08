@@ -1,6 +1,10 @@
 <div>
     <x-cms.alert />
 
+    @if ($storageCompany)
+        <x-cms.storage-usage class="mb-4" :used="$storageCompany->storage_used_bytes" :limit="$storageCompany->storage_limit_bytes" />
+    @endif
+
     <div class="mb-6 border-b border-gray-200 bg-white">
         <div class="flex gap-8">
             <button type="button" wire:click="setTab('my_media')"
@@ -218,7 +222,9 @@
                 
                                     return item;
                                 });
-                
+
+                                this.$wire.$refresh();
+
                                 return;
                             }
                 

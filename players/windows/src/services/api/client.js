@@ -19,8 +19,15 @@ export class DeviceApi {
         if (body !== undefined) safeHeaders['Content-Type'] = 'application/json';
         let response;
         try { response = await this.fetcher(this.origin + endpoint, { method, headers: safeHeaders, body: body === undefined ? undefined : JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120000)]) : AbortSignal.timeout(120000), redirect: 'manual' }); }
-        catch (error) { if (signal?.aborted) throw new ApiError('cancelled'); throw new ApiError('cms_unreachable'); }
-        if (response.status >= 300 && response.status < 400 && response.status !== 304) { await response.body?.cancel(); throw new ApiError('redirect_rejected', response.status); }
+        catch (error) {
+            if (signal?.aborted) throw new ApiError('cancelled');
+            if (error instanceof ApiError) throw error;
+            throw new ApiError('cms_unreachable');
+        }
+        if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+            await response.body?.cancel();
+            throw new ApiError('redirect_rejected', response.status);
+        }
         if (response.status === 304 || response.ok) return response;
         let code = 'http_' + response.status;
         const retry = response.headers.get('retry-after');

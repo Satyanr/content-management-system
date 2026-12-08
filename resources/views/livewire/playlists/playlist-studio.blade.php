@@ -1,4 +1,4 @@
-<div class="playlist-studio flex h-screen h-[100dvh] min-h-0 flex-col overflow-hidden bg-slate-950 text-slate-200"
+<div class="playlist-studio flex h-screen h-[100dvh] min-h-0 flex-col overflow-hidden"
     x-data="playlistStudio" data-user-id="{{ auth()->id() }}" data-width="{{ $playlist->canvas_width }}" data-height="{{ $playlist->canvas_height }}" data-playback-debug="{{ app()->environment(['local', 'testing']) ? '1' : '0' }}"
     @studio-playback-invalidated.window="invalidatePlayback()"
     @keydown.window="mediaShortcut($event); playbackKey($event)"
@@ -7,68 +7,98 @@
     @studio-canvas-resized.window="applyCanvas($event.detail.width, $event.detail.height)"
     @studio-saved.window="applyCanvas($event.detail.width, $event.detail.height); dirty = false"
     @keydown.ctrl.s.window.prevent="@can('playlists.edit') saveAll() @endcan" @keydown.meta.s.window.prevent="@can('playlists.edit') saveAll() @endcan"
-    @keydown.escape.window="if (preview) closePreview(); settings = false"
+    @keydown.escape.window="if (preview) closePreview()"
     @beforeunload.window="if (dirty || zoneDirty || mediaDirty || busy || gesture) { $event.preventDefault(); $event.returnValue = ''; }">
     <script type="application/json" x-ref="editorData">@json($editorData)</script>
     @include('livewire.playlists.studio.toolbar')
-    <p class="border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-400">1. Pilih Page → 2. Tarik media → 3. Atur Window → 4. Klik media untuk zoom/crop → 5. Simpan dan Pratinjau</p>
 
-    <div class="border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs" role="status" aria-live="polite">
-        <span wire:loading class="text-cyan-300">Memperbarui Studio...</span>
-        <span wire:loading.remove>
-            @if (session()->has('success')) <span class="text-emerald-300">{{ session('success') }}</span>
-            @else <span class="text-slate-400">{{ $playlist->company->name }} workspace / {{ $pages->count() }} pages</span> @endif
+    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs sm:px-5" role="status" aria-live="polite">
+        <span wire:loading class="studio-accent">Memperbarui Studio...</span>
+        <span wire:loading.remove class="min-w-0 break-words">
+            @if (session()->has('success'))
+                <span class="text-emerald-800">{{ session('success') }}</span>
+            @else
+                <span class="studio-muted">{{ $playlist->company->name }} &middot; {{ $pages->count() }} Page</span>
+            @endif
         </span>
-        <span x-cloak x-show="dirty" class="ml-3 text-amber-300">Perubahan belum disimpan. Klik Simpan.</span>
-        <span x-cloak x-show="busy" class="ml-2 text-cyan-300">Menyimpan perubahan...</span>
-        <span x-cloak x-show="zoneDirty" class="ml-2 text-amber-300">Perubahan Window belum disimpan</span>
-        <span x-cloak x-show="error" x-text="error" class="ml-2 text-red-300" role="alert"></span>
-        <span x-cloak x-show="extentX > width || extentY > height" class="ml-2 text-amber-300">Ada Window di luar kanvas. Perbesar kanvas atau atur kembali posisinya.</span>
-        @if ($errors->any())
-            <div role="alert" class="mt-1 text-red-300">{{ $errors->first() }}</div>
-        @endif
+        <span x-cloak x-show="dirty || zoneDirty || mediaDirty" class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">Perubahan belum disimpan</span>
+        <span x-cloak x-show="busy" class="studio-accent">Menyimpan perubahan...</span>
+        <span x-cloak x-show="error" x-text="error" class="text-red-700" role="alert"></span>
+        <span x-cloak x-show="extentX > width || extentY > height" class="text-amber-900">Ada Window di luar kanvas. Perbesar kanvas atau pindahkan Window.</span>
+        @if ($errors->any()) <div role="alert" class="text-red-700">{{ $errors->first() }}</div> @endif
     </div>
 
-    <div class="flex min-h-0 flex-1 overflow-hidden">
-        <aside x-show="showPages" :style="{ width: leftWidth + 'px' }" class="studio-panel shrink-0 overflow-y-auto border-r border-slate-800 bg-slate-900" aria-label="Playlist pages">
+    <nav class="studio-mobile-tabs shrink-0 gap-1 px-3 pb-2" aria-label="Panel Studio">
+        <button type="button" @click="mobilePanel = 'canvas'" :aria-pressed="mobilePanel === 'canvas'" class="studio-button min-w-0 flex-1"><x-studio-icon name="monitor" /> Kanvas</button>
+        <button type="button" @click="mobilePanel = 'library'; showPages = true" :aria-pressed="mobilePanel === 'library'" class="studio-button min-w-0 flex-1"><x-studio-icon name="page" /> Page &amp; Media</button>
+        <button type="button" @click="mobilePanel = 'properties'; showProperties = true" :aria-pressed="mobilePanel === 'properties'" class="studio-button min-w-0 flex-1"><x-studio-icon name="panel" /> Inspektor</button>
+    </nav>
+
+    <div class="studio-layout min-h-0 flex-1 gap-3 overflow-hidden px-3 pb-3 sm:px-4 sm:pb-4" :data-mobile-panel="mobilePanel" data-mobile-panel="canvas">
+        <aside x-show="showPages" :style="{ width: leftWidth + 'px' }" class="studio-panel studio-library-panel shrink-0 overflow-y-auto" aria-label="Playlist pages">
             @include('livewire.playlists.studio.pages')
-            <section class="border-t border-slate-700 p-3">@include('livewire.playlists.studio.library')</section>
+            <section class="border-t studio-rule p-3">@include('livewire.playlists.studio.library')</section>
         </aside>
-        <main class="flex min-w-0 flex-1 flex-col overflow-hidden" aria-label="Canvas workspace">
-            <div x-ref="viewport" class="studio-workspace min-h-0 flex-1 overflow-auto p-8" tabindex="0" aria-label="Scrollable canvas">
-                <div class="flex w-max min-h-full min-w-full items-center justify-center">
+
+        <main class="studio-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" aria-label="Canvas workspace">
+            <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b studio-rule px-3 py-2">
+                <div class="flex min-w-0 items-center gap-2">
+                    <x-studio-icon name="monitor" class="studio-accent" />
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-semibold">{{ $activePage?->name ?? 'Kanvas' }}</h1>
+                        <button type="button" class="text-left text-xs studio-muted hover:underline" @click="focusStudioProperty('canvasWidth')" title="Atur resolusi kanvas">{{ $playlist->canvas_width }} &times; {{ $playlist->canvas_height }} px</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" class="studio-button !px-2" aria-label="Perkecil tampilan" title="Perkecil tampilan" @click="zoom(-0.05)" :disabled="scale <= 0.25"><x-studio-icon name="minus" /></button>
+                    <span class="w-10 text-center text-xs studio-muted tabular-nums" x-text="Math.round(scale * 100) + '%'"></span>
+                    <button type="button" class="studio-button !px-2" aria-label="Perbesar tampilan" title="Perbesar tampilan" @click="zoom(0.05)" :disabled="scale >= 2"><x-studio-icon name="plus" /></button>
+                    <button type="button" class="studio-button" :aria-pressed="fitMode" @click="fit()" title="Sesuaikan kanvas dengan area kerja"><x-studio-icon name="fit" /> Fit</button>
+                </div>
+            </div>
+
+            <div x-ref="viewport" class="studio-workspace min-h-0 flex-1 overflow-auto p-4 sm:p-8" tabindex="0" aria-label="Scrollable canvas">
+                <div class="flex min-h-full w-max min-w-full items-center justify-center">
                     <div class="relative shrink-0" :style="{ width: width * scale + 'px', height: height * scale + 'px' }">
-                        <div x-show="!playbackMode" x-ref="canvas" @dragover="dragOver($event)" @drop="dropMedia($event)" @dragleave.self="dropGhost = null" @pointerdown.self="selectWindow(null)" class="absolute left-0 top-0 origin-top-left overflow-hidden outline outline-1 outline-dashed outline-slate-500 shadow-2xl"
-                            :style="{ width: width + 'px', height: height + 'px', transform: 'scale(' + scale + ')', backgroundImage: gridEnabled ? 'linear-gradient(#64748b44 1px, transparent 1px), linear-gradient(90deg, #64748b44 1px, transparent 1px)' : 'none', backgroundSize: gridSize + 'px ' + gridSize + 'px' }"
+                        <div x-show="!playbackMode" x-ref="canvas" @dragover="dragOver($event)" @drop="dropMedia($event)" @dragleave.self="dropGhost = null" @pointerdown.self="selectWindow(null)" class="studio-output absolute left-0 top-0 origin-top-left overflow-hidden"
+                            :style="{ width: width + 'px', height: height + 'px', transform: 'scale(' + scale + ')', backgroundImage: gridEnabled ? 'linear-gradient(#9a85ca50 1px, transparent 1px), linear-gradient(90deg, #9a85ca50 1px, transparent 1px)' : 'none', backgroundSize: gridSize + 'px ' + gridSize + 'px' }"
                             style="background-color: {{ $playlist->background_color }}" aria-label="Playlist output canvas">
                             @include('livewire.playlists.studio.windows', ['interactive' => true])
-                            <div x-cloak x-show="dropGhost" class="pointer-events-none absolute border-2 border-dashed border-cyan-300 bg-cyan-500/30" :style="dropGhost ? { left: dropGhost.x + 'px', top: dropGhost.y + 'px', width: dropGhost.width + 'px', height: dropGhost.height + 'px', zIndex: 2000000 } : {}"></div>
+                            <div x-cloak x-show="dropGhost" class="pointer-events-none absolute border-2 border-dashed border-violet-300 bg-violet-500/30" :style="dropGhost ? { left: dropGhost.x + 'px', top: dropGhost.y + 'px', width: dropGhost.width + 'px', height: dropGhost.height + 'px', zIndex: 2000000 } : {}"></div>
                         </div>
-                        <div x-show="playbackMode" x-ref="inlinePlayback" wire:ignore class="absolute inset-0 z-30 overflow-hidden"></div>
+                        <div x-show="playbackMode" x-ref="inlinePlayback" wire:ignore class="studio-output absolute inset-0 z-30 overflow-hidden"></div>
                         <div x-show="!playbackMode">@include('livewire.playlists.studio.empty-canvas')</div>
                         @can('playlists.edit')
-                            @foreach (['e' => 'right: -6px; top: 25%; width: 12px; height: 50%; cursor: ew-resize', 's' => 'bottom: -6px; left: 25%; height: 12px; width: 50%; cursor: ns-resize', 'se' => 'right: -6px; bottom: -6px; width: 14px; height: 14px; cursor: nwse-resize'] as $handle => $style)
-                                <button type="button" x-show="advanced && !playbackMode" @pointerdown="startCanvas($event, '{{ $handle }}')" :disabled="busy" class="absolute z-20 touch-none rounded border border-cyan-300 bg-cyan-500/50 hover:bg-cyan-400" style="{{ $style }}" title="Ubah resolusi kanvas {{ $handle }}" aria-label="Resize canvas {{ $handle }}"></button>
+                            @foreach (['e' => 'right: -6px; top: 25%; width: 12px; height: 50%; cursor: ew-resize', 's' => 'bottom: -6px; left: 25%; height: 12px; cursor: ns-resize', 'se' => 'right: -6px; bottom: -6px; width: 14px; height: 14px; cursor: nwse-resize'] as $handle => $style)
+                                <button type="button" x-show="advanced && !playbackMode" @pointerdown="startCanvas($event, '{{ $handle }}')" :disabled="busy" class="absolute z-20 touch-none rounded border border-violet-700 bg-violet-300 hover:bg-violet-400" style="{{ $style }}" title="Ubah resolusi kanvas {{ $handle }}" aria-label="Resize canvas {{ $handle }}"></button>
                             @endforeach
                         @endcan
                     </div>
                 </div>
             </div>
-            <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-400">
-                <span>{{ $activePage?->name ?? 'Pilih Page terlebih dahulu' }} / {{ $playlist->canvas_width }} &times; {{ $playlist->canvas_height }} px</span>
-                <span x-cloak x-show="gesture" class="text-cyan-300" x-text="gesture?.type === 'canvas' ? width + ' x ' + height + ' px' : (zoneForm ? 'X ' + zoneForm.x + ' Y ' + zoneForm.y + ' / ' + zoneForm.width + ' x ' + zoneForm.height + ' px' : '')"></span>
-                <span>Zoom <span x-text="Math.round(scale * 100) + '%'"></span><span x-show="fitMode"> / Fit</span></span>
+
+            <footer class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t studio-rule px-3 py-2 text-xs">
+                <button type="button" @click="timelineOpen = !timelineOpen" :aria-pressed="timelineOpen" :aria-expanded="timelineOpen" class="studio-button"><x-studio-icon name="clock" /> Timeline <span x-text="timelineOpen ? '− Tutup' : '+ Buka'"></span></button>
+                <span x-cloak x-show="gesture" class="studio-accent" x-text="gesture?.type === 'canvas' ? width + ' × ' + height + ' px' : (zoneForm ? 'X ' + zoneForm.x + ' Y ' + zoneForm.y + ' / ' + zoneForm.width + ' × ' + zoneForm.height + ' px' : '')"></span>
+                <button type="button" @click="advanced = !advanced" :aria-pressed="advanced" :aria-expanded="advanced" class="studio-button"><x-studio-icon name="settings" /> Lanjutan</button>
             </footer>
-            <div class="flex flex-wrap justify-between gap-2 border-t border-slate-800 px-4 py-2 text-xs"><button type="button" @click="timelineOpen = !timelineOpen" :aria-expanded="timelineOpen" class="text-cyan-300">Timeline <span x-text="timelineOpen ? '− Tutup' : '+ Buka'"></span></button><button type="button" @click="advanced = !advanced" :aria-expanded="advanced" class="text-slate-300">Pilihan lanjutan <span x-text="advanced ? '−' : '+'"></span></button></div>
-            <div x-cloak x-show="timelineOpen">@include('livewire.playlists.studio.timeline', ['inPreview' => false])</div>
+            <div x-cloak x-show="timelineOpen" class="studio-inline-timeline max-h-[46dvh] shrink-0 overflow-y-auto">@include('livewire.playlists.studio.timeline', ['inPreview' => false])</div>
         </main>
-        <aside x-show="showProperties" :style="{ width: rightWidth + 'px' }" class="studio-panel shrink-0 overflow-y-auto border-l border-slate-800 bg-slate-900" aria-label="Studio library and properties">
-            <div class="p-4">
-                <p x-show="!selectedZoneId" class="rounded-lg border border-dashed border-slate-600 p-4 text-sm text-slate-400">Klik Window pada kanvas atau daftar di bawah untuk mengatur posisi dan isi medianya.</p>
+
+        <aside x-show="showProperties" :style="{ width: rightWidth + 'px' }" class="studio-panel studio-properties-panel shrink-0 overflow-y-auto" aria-label="Studio library and properties">
+            <header class="sticky top-0 z-10 flex items-center gap-2 border-b studio-rule bg-white px-4 py-3">
+                <x-studio-icon name="panel" class="studio-accent" /><h2 class="flex-1 text-sm font-semibold">Inspektor</h2>
+                <button type="button" @click="advanced = !advanced" :aria-pressed="advanced" class="studio-button min-[980px]:!hidden">Lanjutan</button>
+            </header>
+            <div class="p-3 sm:p-4">
+                <p x-show="!selectedZoneId" class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs leading-relaxed studio-muted">Pilih Window untuk mengatur posisi, ukuran, atau isi media.</p>
                 @include('livewire.playlists.studio.window-properties')
                 @include('livewire.playlists.studio.media-properties')
-                <details open class="mt-5 border-t border-slate-700 pt-4"><summary class="mb-4 cursor-pointer text-sm font-semibold">Daftar Window &amp; urutan media</summary>@include('livewire.playlists.studio.file-window')</details>
-                <section x-cloak x-show="advanced" class="mt-5 border-t border-slate-700 pt-4">@include('livewire.playlists.studio.properties')</section>
+                <details open class="mt-4 border-t studio-rule pt-3">
+                    <summary class="mb-3 cursor-pointer text-sm font-semibold">Daftar Window &amp; urutan media</summary>
+                    @include('livewire.playlists.studio.file-window')
+                </details>
+                <section x-cloak x-show="advanced" class="mt-4 border-t studio-rule pt-4">@include('livewire.playlists.studio.properties')</section>
             </div>
         </aside>
     </div>

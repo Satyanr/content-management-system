@@ -10,8 +10,8 @@ import { SyncManager } from '../services/sync/sync.js';
 import { segmentAt, playbackKey, adaptPlaylist } from '../playback/adapter.js';
 
 export class PlayerRuntime {
-    constructor({ root, safeStorage, version, allowLocalHttp = false, display = () => ({ width: 1920, height: 1080 }), notify = () => {} }) {
-        Object.assign(this, { root, version, allowLocalHttp, display, notify });
+    constructor({ root, safeStorage, version, allowLocalHttp = false, fetcher, display = () => ({ width: 1920, height: 1080 }), notify = () => {} }) {
+        Object.assign(this, { root, version, allowLocalHttp, fetcher, display, notify });
         this.vault = new CredentialVault(root, safeStorage); this.store = new ContentStore(path.join(root, 'content')); this.clock = new ServerClock(); this.logger = new SafeLogger(path.join(root, 'logs'));
         this.state = { online: false, lastError: null, lastSync: null, cacheBytes: 0 }; this.settings = { kiosk: false, alwaysOnTop: false, autoStart: false, displayId: null, canvasFit: 'cover', muted: true, volume: 0.5 };
         this.ledger=new PlaybackLedger(path.join(root,'playback'),{utc:()=>this.clock.now()??Date.now()});
@@ -42,7 +42,8 @@ export class PlayerRuntime {
         }
     }
     configure() {
-        const api = new DeviceApi(this.identity.origin, { token: this.identity.token, allowLocalHttp: this.allowLocalHttp, onUnauthorized: code => { if (this.api === api) this.revoke(code); } });
+        const api = new DeviceApi(this.identity.origin, { token: this.identity.token, allowLocalHttp: this.allowLocalHttp,
+            fetcher: this.fetcher, onUnauthorized: code => { if (this.api === api) this.revoke(code); } });
         this.api = api;
         this.stagedPlayback = null;
         this.syncingContent = false;
@@ -107,7 +108,7 @@ export class PlayerRuntime {
         try {
         if (this.identity && !this.lock.unlocked) throw new Error('operator_locked');
         await this.vault.available();
-        const api = new DeviceApi(origin, { allowLocalHttp: this.allowLocalHttp });
+        const api = new DeviceApi(origin, { allowLocalHttp: this.allowLocalHttp, fetcher: this.fetcher });
         const { data } = await api.json('/api/device/activate', { method: 'POST', authenticated: false, body: { activation_code: code, platform: 'windows', player_version: this.version, screen_width: this.display().width, screen_height: this.display().height } });
         if (!/^dvc_[a-f0-9]{32}\.[a-f0-9]{64}$/.test(data.credential ?? '') || !/^[a-f0-9-]{36}$/.test(data.device?.public_id ?? '')) throw new Error('activation_response_invalid');
         const identity = { origin: api.origin, token: data.credential, publicId: data.device.public_id };

@@ -25,6 +25,7 @@ class CompanyTable extends Component
     public ?string $email = null;
     public ?string $phone = null;
     public bool $is_active = true;
+    public ?string $storageLimitGb = (string) Company::DEFAULT_STORAGE_LIMIT_GB;
 
     public function updatingSearch(): void
     {
@@ -40,6 +41,7 @@ class CompanyTable extends Component
             'email',
             'phone',
             'is_active',
+            'storageLimitGb',
             'isEdit',
         ]);
 
@@ -50,6 +52,7 @@ class CompanyTable extends Component
     public function edit(int $id): void
     {
         Gate::authorize('companies.edit');
+        abort_unless(auth()->user()->hasRole('super-admin'), 403);
 
         $company = Company::query()->findOrFail($id);
 
@@ -59,6 +62,7 @@ class CompanyTable extends Component
         $this->email = $company->email;
         $this->phone = $company->phone;
         $this->is_active = $company->is_active;
+        $this->storageLimitGb = (string) intdiv($company->storage_limit_bytes, Company::BYTES_PER_GB);
         $this->isEdit = true;
         $this->showModal = true;
     }
@@ -66,8 +70,9 @@ class CompanyTable extends Component
     public function save(CompanyService $companyService): void
     {
         Gate::authorize($this->isEdit ? 'companies.edit' : 'companies.create');
+        abort_unless(auth()->user()->hasRole('super-admin'), 403);
 
-        $this->validate([
+        $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => [
                 'required',
@@ -78,6 +83,12 @@ class CompanyTable extends Component
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'is_active' => ['boolean'],
+            'storageLimitGb' => ['required', 'integer', 'min:1', 'max:'.intdiv(PHP_INT_MAX, Company::BYTES_PER_GB)],
+        ], [
+            'storageLimitGb.required' => 'Batas penyimpanan wajib diisi.',
+            'storageLimitGb.integer' => 'Masukkan batas penyimpanan dalam satuan GB bulat.',
+            'storageLimitGb.min' => 'Batas penyimpanan minimal 1 GB.',
+            'storageLimitGb.max' => 'Batas penyimpanan terlalu besar.',
         ]);
 
         $data = [
@@ -86,6 +97,7 @@ class CompanyTable extends Component
             'email' => $this->email,
             'phone' => $this->phone,
             'is_active' => $this->is_active,
+            'storage_limit_bytes' => (int) $validated['storageLimitGb'] * Company::BYTES_PER_GB,
         ];
 
         $message = $this->isEdit
@@ -128,7 +140,10 @@ class CompanyTable extends Component
 
     public function render()
     {
+        $canManageStorage = auth()->user()?->hasRole('super-admin') ?? false;
+
         $companies = Company::query()
+            ->when($canManageStorage, fn ($query) => $query->withSum('mediaAssets as storage_used_bytes', 'size'))
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('name', 'like', '%' . $this->search . '%')
@@ -141,6 +156,7 @@ class CompanyTable extends Component
 
         return view('livewire.companies.company-table', [
             'companies' => $companies,
+            'canManageStorage' => $canManageStorage,
         ]);
     }
 }

@@ -26,6 +26,7 @@ class CompanyService extends BaseService
                     'email' => $company->email,
                     'phone' => $company->phone,
                     'is_active' => $company->is_active,
+                    'storage_limit_bytes' => $company->storage_limit_bytes,
                 ],
             );
 
@@ -38,12 +39,15 @@ class CompanyService extends BaseService
         return $this->transaction(function () use ($company, $data) {
             $this->guardSuperAdmin();
 
+            $company = Company::query()->lockForUpdate()->findOrFail($company->id);
+
             $oldValues = [
                 'name' => $company->name,
                 'code' => $company->code,
                 'email' => $company->email,
                 'phone' => $company->phone,
                 'is_active' => $company->is_active,
+                'storage_limit_bytes' => $company->storage_limit_bytes,
             ];
 
             $company->update($data);
@@ -60,6 +64,7 @@ class CompanyService extends BaseService
                     'email' => $company->email,
                     'phone' => $company->phone,
                     'is_active' => $company->is_active,
+                    'storage_limit_bytes' => $company->storage_limit_bytes,
                 ],
             );
 

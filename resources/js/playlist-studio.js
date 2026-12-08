@@ -20,7 +20,7 @@ export function playlistStudio() {
         ...studioUi(),
         width: 1920, height: 1080, scale: 0.35, fitMode: true,
         leftWidth: 220, rightWidth: 300, showPages: true, showProperties: true,
-        tab: 'library', preview: false, previewScale: 0.35, settings: false, dirty: false,
+        mobilePanel: 'canvas', preview: false, previewScale: 0.35, dirty: false,
         init() {
             this.width = Number(this.$el.dataset.width);
             this.height = Number(this.$el.dataset.height);
@@ -41,7 +41,8 @@ export function playlistStudio() {
             if (this.gesture) return;
             this.fitMode = true;
             const viewport = this.$refs.viewport;
-            this.scale = fitScale(this.width, this.height, viewport.clientWidth, viewport.clientHeight);
+            const padding = parseFloat(globalThis.getComputedStyle?.(viewport)?.paddingLeft);
+            this.scale = fitScale(this.width, this.height, viewport.clientWidth, viewport.clientHeight, Number.isFinite(padding) ? padding * 2 : 64);
         },
         applyCanvas(width, height) {
             this.width = width;
@@ -53,10 +54,15 @@ export function playlistStudio() {
             if(this.preview && this.$refs.previewArea){this.fitPlaybackPreview();return;}
             this.previewScale = fitScale(this.width, this.height, window.innerWidth, window.innerHeight - 80, 64);
         },
-        cycleTab(direction) {
-            const tabs = ['library', 'windows', 'properties'];
-            this.tab = tabs[(tabs.indexOf(this.tab) + direction + tabs.length) % tabs.length];
-            this.$nextTick(() => this.$el.querySelector('#tab-' + this.tab).focus());
+        focusStudioProperty(ref) {
+            this.advanced = true;
+            this.showProperties = true;
+            this.mobilePanel = 'properties';
+            this.$nextTick(() => this.$refs[ref]?.focus());
+        },
+        async editPageProperties(id) {
+            if (this.pageId !== id && !await this.selectPage(id)) return;
+            if (this.selectWindow(null) !== false) this.focusStudioProperty('pageName');
         },
         async selectPage(id) {
             if (this.busy || this.gesture) return;

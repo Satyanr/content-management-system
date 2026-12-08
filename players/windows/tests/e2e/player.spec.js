@@ -122,7 +122,7 @@ test('real Windows fullscreen playback, scaling, pairing, restart persistence an
     } finally { await application?.close(); server.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test('a staged playlist stays off screen until the last file arrives, then Auto video plays to the end', async () => {
+test('a closed media connection resumes without replacing the current playlist early', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'cms-player-staged-'));
     const clip = await readFile(new URL('../fixtures/moving-bar.webm', import.meta.url));
     const poster = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64');
@@ -163,9 +163,18 @@ test('a staged playlist stays off screen until the last file arrives, then Auto 
     next.playlists[0].pages.push(finish);
     next.media = [mediaEntry(2, 'video', 'video/webm'), mediaEntry(3, 'image', 'image/png')];
 
-    let offered = old, slowFile, fastFileSent = false;
+    let offered = old, slowFile, fastFileSent = false, posterRequests = 0, resumedRange;
+    let redirectActivation = true, redirectedRequests = 0;
     const server = createServer((request, response) => {
         const json = (body, status = 200) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+        if (request.url === '/redirect-target') {
+            redirectedRequests++;
+            return json({});
+        }
+        if (request.url === '/api/device/activate' && redirectActivation) {
+            redirectActivation = false;
+            return response.writeHead(302, { Location: '/redirect-target' }).end();
+        }
         if (request.url === '/api/device/activate') return json({ device: { public_id: publicId }, credential: token }, 201);
         if (request.headers.authorization !== 'Bearer ' + token) return json({ error: { code: 'invalid_token' } }, 401);
         if (request.url === '/api/device/heartbeat') return json({ heartbeat_interval_seconds: 60 });
@@ -184,14 +193,25 @@ test('a staged playlist stays off screen until the last file arrives, then Auto 
         }
         const asset = offered.media.find(asset => asset.downloadUrl === request.url);
         if (!asset) return response.writeHead(404).end();
-        response.writeHead(200, {
+        const mediaHeaders = {
             ETag: '"' + asset.checksum.value + '"', 'X-Content-Revision': offered.revision,
             'Content-Length': asset.size, 'Content-Type': asset.mimeType,
-        });
-        if (asset.id === 3) {
+            Connection: 'close',
+        };
+        if (asset.id === 3 && ++posterRequests === 1) {
             slowFile = response;
+            response.writeHead(200, mediaHeaders);
             response.write(replacementPoster.subarray(0, 1));
         } else {
+            if (asset.id === 3 && request.headers['if-range'] === mediaHeaders.ETag) {
+                resumedRange = request.headers.range;
+                if (resumedRange === 'bytes=1-') {
+                    mediaHeaders['Content-Length'] = asset.size - 1;
+                    mediaHeaders['Content-Range'] = `bytes 1-${asset.size - 1}/${asset.size}`;
+                    return response.writeHead(206, mediaHeaders).end(replacementPoster.subarray(1));
+                }
+            }
+            response.writeHead(200, mediaHeaders);
             response.end(mediaFiles.get(asset.id));
             if (asset.id === 2) fastFileSent = true;
         }
@@ -206,6 +226,10 @@ test('a staged playlist stays off screen until the last file arrives, then Auto 
         await page.locator('#origin').fill('http://127.0.0.1:' + server.address().port);
         await page.locator('#code').fill('A'.repeat(20));
         await page.locator('#activate').click();
+        await expect(page.locator('#activation-error')).toHaveText('redirect rejected');
+        expect(redirectedRequests).toBe(0);
+        await page.locator('#code').fill('A'.repeat(20));
+        await page.locator('#activate').click();
         await expect.poll(() => page.locator('#canvas img').evaluate(node => node.naturalWidth)).toBe(1);
         offered = next;
         await page.evaluate(() => window.player.sync());
@@ -218,8 +242,15 @@ test('a staged playlist stays off screen until the last file arrives, then Auto 
         await expect(page.locator('#canvas video')).toHaveCount(0);
         await expect(page.locator('#canvas img')).toHaveAttribute('src', 'signage-media://cache/' + old.media[0].checksum.value);
 
-        slowFile.end(replacementPoster.subarray(1));
-        await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.revision))).toBe(next.revision);
+        const partial = path.join(directory, 'content', 'blobs', next.media[1].checksum.value + '.part');
+        await expect.poll(async () => (await readFile(partial).catch(() => Buffer.alloc(0))).length).toBe(1);
+        slowFile.destroy();
+        await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.lastError))).toBe('download_interrupted');
+        await expect(page.locator('#canvas video')).toHaveCount(0);
+        await expect(page.locator('#canvas img')).toHaveAttribute('src', 'signage-media://cache/' + old.media[0].checksum.value);
+
+        await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.revision)), { timeout: 12000 }).toBe(next.revision);
+        expect(resumedRange).toBe('bytes=1-');
         const video = page.locator('#canvas video');
         await expect(video).toBeVisible();
         const times = await video.evaluate(node => new Promise((resolve, reject) => {

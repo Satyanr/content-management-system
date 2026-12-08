@@ -24,13 +24,13 @@
                     @elseif ($asset->type === 'video')
                         <video wire:ignore wire:key="{{ $interactive ? 'editor' : 'preview' }}-video-{{ $zone->items->first()->id }}" src="{{ route('admin.media-assets.stream', $asset->id) }}" muted playsinline preload="metadata" @if (!$interactive) controls @endif class="h-full w-full {{ $interactive ? 'pointer-events-none' : '' }}" :style="fitMedia({{ $zone->id }})" style="object-fit:{{ $zone->fit_mode === 'stretch' ? 'fill' : $zone->fit_mode }}"></video>
                     @endif
-                @else <div class="flex h-full w-full items-center justify-center overflow-hidden text-cyan-100">{{ $zone->name }}</div> @endif
+                @else <div class="flex h-full w-full items-center justify-center overflow-hidden text-violet-100">{{ $zone->name }}</div> @endif
             </div>
             @if ($interactive)
-                <div x-cloak x-show="selectedZoneId === {{ $zone->id }}" class="pointer-events-none absolute left-0 top-0 bg-cyan-500 px-1 text-black" :style="{ fontSize: 11 / scale + 'px', transform: 'translateY(-100%)' }">{{ $zone->name }}</div>
+                <div x-cloak x-show="selectedZoneId === {{ $zone->id }}" class="pointer-events-none absolute left-0 top-0 bg-violet-700 px-1 text-white" :style="{ fontSize: 11 / scale + 'px', transform: 'translateY(-100%)' }">{{ $zone->name }}</div>
                 @can('playlists.edit')
                     @foreach (['nw'=>[0,0],'n'=>[50,0],'ne'=>[100,0],'e'=>[100,50],'se'=>[100,100],'s'=>[50,100],'sw'=>[0,100],'w'=>[0,50]] as $handle => [$left,$top])
-                        <button type="button" x-cloak x-show="selectedZoneId === {{ $zone->id }} && !zones[{{ $zone->id }}]?.is_locked" @pointerdown.stop="startWindow($event, {{ $zone->id }}, '{{ $handle }}')" :disabled="busy" class="absolute z-10 rounded-sm border border-slate-950 bg-cyan-300 shadow" :style="{ width: 12 / scale + 'px', height: 12 / scale + 'px', left: '{{ $left }}%', top: '{{ $top }}%', transform: 'translate(-50%, -50%)', cursor: '{{ $handle }}-resize' }" title="Ubah ukuran Window" aria-label="Resize {{ $zone->name }} {{ $handle }}"></button>
+                        <button type="button" x-cloak x-show="selectedZoneId === {{ $zone->id }} && !zones[{{ $zone->id }}]?.is_locked" @pointerdown.stop="startWindow($event, {{ $zone->id }}, '{{ $handle }}')" :disabled="busy" class="absolute z-10 rounded-sm border border-violet-900 bg-violet-200 shadow" :style="{ width: 12 / scale + 'px', height: 12 / scale + 'px', left: '{{ $left }}%', top: '{{ $top }}%', transform: 'translate(-50%, -50%)', cursor: '{{ $handle }}-resize' }" title="Ubah ukuran Window" aria-label="Resize {{ $zone->name }} {{ $handle }}"></button>
                     @endforeach
                 @endcan
             @endif

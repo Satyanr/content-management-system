@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\MediaAsset;
+use App\Models\Company;
 use App\Models\MediaFolder;
 use App\Services\WorkspaceService;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Throwable;
 
 class MediaUploadController extends Controller
 {
@@ -56,71 +60,86 @@ class MediaUploadController extends Controller
             }
         }
 
-        $uploaded = [];
+        $files = [];
+        $totalSize = 0;
 
         foreach ($validated['files'] as $file) {
-            $originalName = $file->getClientOriginalName();
             $extension = strtolower($file->getClientOriginalExtension());
             $mimeType = $file->getMimeType();
-            $size = $file->getSize();
-
             $type = $this->detectType($mimeType, $extension);
 
             if (! in_array($type, ['image', 'video', 'pdf'], true)) {
                 continue;
             }
 
-            $fileName =
-                now()->format('YmdHis')
-                . '_'
-                . Str::random(12)
-                . '.'
-                . $extension;
+            $size = $file->getSize();
+            $totalSize += $size;
+            $files[] = compact('file', 'extension', 'mimeType', 'type', 'size');
+        }
 
-            $path = $file->storeAs(
-                'companies/'
-                    . $companyId
-                    . '/media/'
-                    . now()->format('Y/m'),
-                $fileName,
-                'local'
-            );
+        $writtenPaths = [];
 
-            abort_unless(is_string($path) && $path !== '', 500, 'Media storage failed.');
+        try {
+            $uploaded = DB::transaction(function () use ($companyId, $folderId, $files, $totalSize, &$writtenPaths) {
+                // Serialize usage checks with uploads and quota changes for this company.
+                $company = Company::query()->lockForUpdate()->findOrFail($companyId);
+                $usedBytes = (int) $company->mediaAssets()->sum('size');
 
-            $media = MediaAsset::create([
-                'company_id' => $companyId,
-                'media_folder_id' => $folderId,
-                'uploaded_by' => Auth::id(),
+                if ($totalSize > max(0, $company->storage_limit_bytes - $usedBytes)) {
+                    $message = 'Kuota penyimpanan perusahaan tidak cukup untuk seluruh unggahan. Kosongkan penyimpanan atau hubungi super-admin.';
 
-                'title' => pathinfo(
-                    $originalName,
-                    PATHINFO_FILENAME
-                ),
+                    throw new HttpResponseException(response()->json([
+                        'message' => $message,
+                        'errors' => ['files' => [$message]],
+                    ], 422));
+                }
 
-                'original_name' => $originalName,
-                'file_name' => $fileName,
+                $uploaded = [];
+                $directory = 'companies/'.$company->id.'/media/'.now()->format('Y/m');
 
-                'disk' => 'local',
-                'path' => $path,
+                foreach ($files as ['file' => $file, 'extension' => $extension, 'mimeType' => $mimeType, 'type' => $type, 'size' => $size]) {
+                    $fileName = now()->format('YmdHis').'_'.Str::random(12).'.'.$extension;
+                    $writtenPaths[] = $directory.'/'.$fileName;
 
-                'mime_type' => $mimeType,
-                'extension' => $extension,
-                'type' => $type,
-                'size' => $size,
+                    $path = $file->storeAs($directory, $fileName, 'local');
+                    abort_unless(is_string($path) && $path !== '', 500, 'Media storage failed.');
 
-                'metadata' => [
-                    'uploaded_from' => 'direct_xhr_upload',
-                ],
+                    $originalName = $file->getClientOriginalName();
+                    $media = $company->mediaAssets()->create([
+                        'media_folder_id' => $folderId,
+                        'uploaded_by' => Auth::id(),
+                        'title' => pathinfo($originalName, PATHINFO_FILENAME),
+                        'original_name' => $originalName,
+                        'file_name' => $fileName,
+                        'disk' => 'local',
+                        'path' => $path,
+                        'mime_type' => $mimeType,
+                        'extension' => $extension,
+                        'type' => $type,
+                        'size' => $size,
+                        'metadata' => ['uploaded_from' => 'direct_xhr_upload'],
+                        'is_active' => true,
+                    ]);
 
-                'is_active' => true,
-            ]);
+                    $uploaded[] = [
+                        'id' => $media->id,
+                        'title' => $media->title,
+                        'type' => $media->type,
+                    ];
+                }
 
-            $uploaded[] = [
-                'id' => $media->id,
-                'title' => $media->title,
-                'type' => $media->type,
-            ];
+                return $uploaded;
+            });
+        } catch (Throwable $exception) {
+            if ($writtenPaths !== []) {
+                try {
+                    Storage::disk('local')->delete($writtenPaths);
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
+
+            throw $exception;
         }
 
         return response()->json([
