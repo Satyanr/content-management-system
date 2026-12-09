@@ -46,10 +46,6 @@ export function windowAt(zone, time, metadata = {}, content = false) {
     const { entries: sequence, pending } = windowSequence(zone, metadata, content);
     const total=sequence.reduce((n,x)=>n+x.duration,0);
     if (!total) return {zone,state:pending?'loading':'error',item:null,message:zone.items.map(i=>metadata[i.src]?.message).find(Boolean) || 'Media unavailable / Unknown duration'};
-    if (content && time >= total) {
-        const last = sequence.at(-1);
-        return {zone,state:'ready',...last,localTime:Math.max(0,last.duration-0.001),cycle:0,held:true};
-    }
     const cycle=Math.floor(Math.max(0,time)/total);
     let position=((time%total)+total)%total;
     for (const entry of sequence) {
@@ -58,17 +54,19 @@ export function windowAt(zone, time, metadata = {}, content = false) {
     }
     return {zone,state:'empty',item:null};
 }
-export function trackSegments(zone, page, metadata, from, to, limit=600) {
+export function trackSegments(zone, page, metadata, from, to, limit=600, windowOffset=0) {
     const content = page.durationMode === 'content';
     const { entries: sequence, pending } = windowSequence(zone, metadata, content);
     const cycle=sequence.reduce((n,x)=>n+x.duration,0), segments=[];
     if (!cycle) return {pending,segments};
-    let at=content ? 0 : Math.max(0,Math.floor(Math.max(0,from-page.start)/cycle))*cycle;
-    const end=Math.min(Number(page.duration),to-page.start,content ? cycle : Infinity);
+    const phase = windowOffset % cycle;
+    let at = Math.floor((Math.max(0, from-page.start) + phase) / cycle) * cycle - phase;
+    const end=Math.min(Number(page.duration),to-page.start);
     while (at<end && segments.length<limit) {
         for (const entry of sequence) {
-            const duration=Math.min(entry.duration,Number(page.duration)-at);
-            if (duration>0 && at+duration>from-page.start && at<end) segments.push({...entry,start:page.start+at,duration,key:entry.item.id+'-'+at});
+            const start = Math.max(0, at);
+            const duration = Math.min(at + entry.duration, Number(page.duration)) - start;
+            if (duration>0 && start+duration>from-page.start && start<end) segments.push({...entry,start:page.start+start,duration,key:entry.item.id+'-'+at});
             at+=entry.duration;
             if (at>=end || segments.length>=limit) break;
         }
@@ -78,15 +76,15 @@ export function trackSegments(zone, page, metadata, from, to, limit=600) {
 export class PlaybackEngine {
     constructor(manifest,{now=()=>performance.now(),raf=fn=>requestAnimationFrame(fn),cancel=id=>cancelAnimationFrame(id),onChange=()=>{}}={}) {
         this.input=manifest;this.manifest=orderedManifest(manifest);this.now=now;this.raf=raf;this.cancel=cancel;this.onChange=onChange;
-        this.time=0;this.state='Ready';this.loop=true;this.metadata={};this.frame=null;this.seekVersion=0;
+        this.time=0;this.windowOffset=0;this.state='Ready';this.loop=true;this.metadata={};this.frame=null;this.seekVersion=0;
     }
     snapshot() {
         const located=pageAt(this.manifest,this.time);
-        return {time:this.time,total:this.manifest.totalDuration,state:this.state,loop:this.loop,seekVersion:this.seekVersion,
+        return {time:this.time,total:this.manifest.totalDuration,state:this.state,loop:this.loop,seekVersion:this.seekVersion,windowOffset:this.windowOffset,
             page:located?.page ?? null,pageTime:located?.localTime ?? 0,
             windows:located?located.page.zones.filter(z=>z.visible).map(zone=>located.page.durationPending
                 ? { zone, state:'loading', item:null }
-                : windowAt(zone,located.localTime,this.metadata,located.page.durationMode==='content')):[]};
+                : windowAt(zone,located.localTime+this.windowOffset,this.metadata,located.page.durationMode==='content')):[]};
     }
     emit() { const result=this.snapshot();this.onChange(result);return result; }
     clock() {
@@ -103,7 +101,12 @@ export class PlaybackEngine {
         const total=this.manifest.totalDuration;
         if (!total) {this.time=0;this.state='Ended';return;}
         if (time>=total) {
-            if (this.loop) {time%=total;this.anchorTime=time;this.anchorNow=this.now();this.seekVersion++;}
+            if (this.loop) {
+                const wrapped = time % total;
+                if (this.manifest.pages.length === 1 && current?.durationMode === 'content') this.windowOffset += time - wrapped;
+                else this.seekVersion++;
+                time=wrapped;this.anchorTime=time;this.anchorNow=this.now();
+            }
             else {time=total;this.state='Ended';}
         }
         this.time=Math.max(0,time);
@@ -116,14 +119,14 @@ export class PlaybackEngine {
     clearFrame() {if(this.frame!==null)this.cancel(this.frame);this.frame=null;}
     play() {
         if (this.state==='Playing') {this.emit();return;}
-        if (this.time>=this.manifest.totalDuration){this.time=0;this.seekVersion++;}
+        if (this.time>=this.manifest.totalDuration){this.time=0;this.windowOffset=0;this.seekVersion++;}
         this.anchorTime=this.time;this.anchorNow=this.now();this.state='Playing';this.emit();this.schedule();
     }
     pause() {this.clock();this.clearFrame();if(this.state!=='Ended')this.state='Paused';this.emit();}
-    stop() {this.clearFrame();this.time=0;this.state='Ready';this.seekVersion++;this.emit();}
+    stop() {this.clearFrame();this.time=0;this.windowOffset=0;this.state='Ready';this.seekVersion++;this.emit();}
     seek(time) {
         const running=this.state==='Playing';this.clearFrame();this.state='Seeking';this.emit();
-        this.time=Math.max(0,Math.min(Number(time)||0,this.manifest.totalDuration));this.anchorTime=this.time;this.anchorNow=this.now();this.seekVersion++;
+        this.time=Math.max(0,Math.min(Number(time)||0,this.manifest.totalDuration));this.windowOffset=0;this.anchorTime=this.time;this.anchorNow=this.now();this.seekVersion++;
         this.state=running && this.time<this.manifest.totalDuration?'Playing':this.time===this.manifest.totalDuration?'Ended':'Paused';
         this.emit();this.schedule();
     }

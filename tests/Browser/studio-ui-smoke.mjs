@@ -1,13 +1,21 @@
 import { chromium } from '../../players/windows/node_modules/playwright-core/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 const base=process.env.PREVIEW_BASE_URL || 'http://127.0.0.1:8147',tag=randomBytes(6).toString('hex');
+const screenshotDir = process.env.STUDIO_SMOKE_SCREENSHOTS || 'docs/screenshots';
 const fixtureCall=input=>{const r=spawnSync('php',['tests/Browser/preview-fixture.php'],{input:JSON.stringify({tag,...input}),encoding:'utf8'});if(r.status || !r.stdout.trim().startsWith('{'))throw Error('Browser fixture failed');return JSON.parse(r.stdout);};
 const browser=await chromium.launch({channel:'chrome',headless:true});let created=false;
 try{
-    const response=await fetch('https://raw.githubusercontent.com/chromium/chromium/main/media/test/data/bear.mp4');if(!response.ok)throw Error('Fixture download failed');
-    created=true;const fixture=fixtureCall({action:'setup',video:Buffer.from(await response.arrayBuffer()).toString('base64')});
+    let video;
+    if (process.env.CMS_ACCEPTANCE_VIDEO_PATH) video = await readFile(process.env.CMS_ACCEPTANCE_VIDEO_PATH);
+    else {
+        const response = await fetch('https://raw.githubusercontent.com/chromium/chromium/main/media/test/data/bear.mp4');
+        if (!response.ok) throw Error('Fixture download failed');
+        video = Buffer.from(await response.arrayBuffer());
+    }
+    created=true;const fixture=fixtureCall({action:'setup',video:video.toString('base64')});
     const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.log(JSON.stringify({browserError:e.message}));});
     page.on('dialog',dialog=>dialog.accept());
@@ -15,7 +23,7 @@ try{
     const guide=page.getByRole('dialog',{name:'Dari media ke layar, selangkah demi selangkah'});
     await page.waitForTimeout(800);console.log(JSON.stringify({pageTitle:await page.title(),guides:await page.locator('[x-data="cmsGuide"]').count(),modals:await page.locator('[role="dialog"]').count()}));
     try{await guide.waitFor({state:'visible',timeout:5000});}catch(error){console.log(JSON.stringify(await page.locator('[x-data="cmsGuide"]').evaluate(el=>({open:window.Alpine?.$data(el)?.open,user:el.dataset.userId,inert:el.inert,childDisplay:getComputedStyle(el.firstElementChild).display,session:sessionStorage.getItem(`cms.guide.v1.user.${el.dataset.userId}`),local:localStorage.getItem(`cms.guide.v1.user.${el.dataset.userId}`)}))));throw error;}
-    await mkdir('docs/screenshots',{recursive:true});await page.screenshot({path:'docs/screenshots/welcome-guide.png'});
+    await mkdir(screenshotDir,{recursive:true});await page.screenshot({path:join(screenshotDir,'welcome-guide.png')});
     await page.keyboard.press('Tab');if(!await guide.evaluate(el=>el.contains(document.activeElement)))throw Error('Guide focus trap failed');
     await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
     await page.getByRole('button',{name:/Bantuan/}).click();await guide.waitFor({state:'visible'});await guide.getByRole('checkbox').check();await guide.getByRole('button',{name:'Mulai Menggunakan'}).click();
@@ -26,12 +34,20 @@ try{
     await ready();let before=await state();if(before.advanced || before.timeline)throw Error('Simple defaults failed');
     const ids=Object.keys(before.zones).map(Number),first=ids[0];
     await root.evaluate((el,id)=>window.Alpine.$data(el).selectWindow(id),first);
+    const inspector = page.getByRole('complementary', {name:'Inspektor Window dan Media'});
+    const canvasSettings = page.getByRole('dialog', {name:'Pengaturan Kanvas'});
+    await page.getByRole('button', {name:'Pengaturan Kanvas',exact:true}).click();
+    await canvasSettings.getByRole('spinbutton', {name:'Width (px)'}).waitFor();
+    await page.keyboard.press('Escape');
+    await canvasSettings.waitFor({state:'hidden'});
+    await inspector.getByRole('button',{name:'Media',exact:true}).click();
+    await inspector.getByRole('button',{name:'Simpan Window',exact:true}).waitFor({state:'hidden'});
     const slider=page.getByRole('slider',{name:'Zoom media'});await slider.evaluate(el=>{el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}));});
     await page.getByRole('slider',{name:'Geser media horizontal'}).evaluate(el=>{el.value='20';el.dispatchEvent(new Event('input',{bubbles:true}));});
     await page.getByRole('button',{name:'Simpan Media',exact:true}).click();await ready();
     await page.reload();await ready();let saved=await state();if(saved.zones[first].items[0].mediaTransform.scale!==2 || saved.zones[first].width!==before.zones[first].width)throw Error('Transform persistence/geometry failed');
     await root.evaluate((el,id)=>window.Alpine.$data(el).selectWindow(id),first);
-    await page.screenshot({path:'docs/screenshots/studio-simple.png'});
+    await page.screenshot({path:join(screenshotDir,'studio-simple.png')});
     const count=Object.keys(saved.zones).length;
     await page.getByRole('button',{name:'+ Tambah Window Baru',exact:true}).click();await ready();
     if(Object.keys((await state()).zones).length!==count+1)throw Error('New Window replaced old Window');
@@ -57,8 +73,13 @@ try{
     await page.getByRole('heading', { name: 'Pustaka Media' }).waitFor();
     await page.getByRole('button', { name: 'Pengaturan Page' }).first().click();
     await page.waitForFunction(() => document.activeElement?.getAttribute('x-ref') === 'pageName');
+    const pageSettings = page.getByRole('dialog', {name:'Pengaturan Page'});
+    await pageSettings.getByRole('textbox', {name:'Nama Page'}).fill('Opening Page');
+    await pageSettings.getByRole('button', {name:'Simpan Pengaturan'}).click();
+    await pageSettings.waitFor({state:'hidden'});
     await mobilePanels.getByRole('button', { name: 'Kanvas' }).click();
     await page.getByRole('main', { name: 'Canvas workspace' }).waitFor();
+    await page.getByRole('heading', {name:'Opening Page', exact:true}).waitFor();
     if (await page.getByRole('heading', { name: 'Pustaka Media' }).isVisible()) throw Error('Mobile library covers the canvas');
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Mobile Studio has horizontal page overflow');
     const extra=await context.newPage();await extra.goto(base+'/admin/dashboard');if(await extra.getByRole('dialog',{name:'Dari media ke layar, selangkah demi selangkah'}).isVisible())throw Error('Never-show preference ignored in new session');

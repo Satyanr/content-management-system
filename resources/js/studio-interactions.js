@@ -43,7 +43,7 @@ export function studioInteractions() {
         requestSelection(id) {
             this.selectedZoneId = id; this.zoneDirty = false;
             if (this.zones[id]) this.zoneForm = copy(this.zones[id]);
-            this.tab = 'properties'; this.showProperties = true;
+            this.inspectorTab = 'window'; this.showProperties = true;
             this.syncMediaSelection?.();
         },
         selectWindow(id) {
@@ -53,7 +53,7 @@ export function studioInteractions() {
             if (this.zoneDirty && id === this.selectedZoneId) return;
             this.selectedZoneId = id; this.zoneForm = this.zones[id] ? copy(this.zones[id]) : null; this.zoneDirty = false;
             this.syncMediaSelection?.();
-            if (id) { this.tab = 'properties'; this.showProperties = true; }
+            if (id) this.showProperties = true;
             return true;
         },
         async perform(action, { refreshForm = true } = {}) {
@@ -186,7 +186,7 @@ export function studioInteractions() {
         async saveProperties() {
             if (this.gesture || this.busy) return;
             const result = this.confirmCanvas(Number(this.$wire.canvasWidth), Number(this.$wire.canvasHeight));
-            if (result.ok) await this.perform(() => this.$wire.save(result.overflow), { refreshForm: false });
+            if (result.ok) return this.perform(() => this.$wire.save(result.overflow), { refreshForm: false });
         },
         changeDimension(axis) {
             if (!this.zoneForm) return;

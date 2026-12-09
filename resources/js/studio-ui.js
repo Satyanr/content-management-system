@@ -24,7 +24,6 @@ export function studioUi() {
             if(this.mediaDirty && id!==this.selectedMediaId && !window.confirm('Buang perubahan isi media yang belum disimpan?'))return;
             this.selectedMediaId=Number(id);this.mediaDirty=false;this.syncMediaSelection();
         },
-        selectWindowMedia(zoneId,itemId){if(this.selectWindow(zoneId)!==false)this.selectMedia(itemId);},
         editorItem(id){const items=this.zones[id]?.items ?? [];return items.find(item=>id===this.selectedZoneId && item.id===this.selectedMediaId) ?? items[0];},
         editorMediaStyle(id){const item=this.editorItem(id),transform=id===this.selectedZoneId && this.mediaForm ? this.mediaForm : item?.mediaTransform;return {...mediaTransformStyle(transform,this.zones[id]?.fit_mode),width:'100%',height:'100%'};},
         resetMedia(){if(!this.mediaForm)return;this.mediaForm={scale:1,offset_x:0,offset_y:0,fit_mode:'contain',keep_aspect_ratio:true};this.mediaDirty=true;},

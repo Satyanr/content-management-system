@@ -20,7 +20,7 @@ export function playlistStudio() {
         ...studioUi(),
         width: 1920, height: 1080, scale: 0.35, fitMode: true,
         leftWidth: 220, rightWidth: 300, showPages: true, showProperties: true,
-        mobilePanel: 'canvas', preview: false, previewScale: 0.35, dirty: false,
+        mobilePanel: 'canvas', inspectorTab: 'window', settingsPanel: 'canvas', preview: false, previewScale: 0.35, dirty: false,
         init() {
             this.width = Number(this.$el.dataset.width);
             this.height = Number(this.$el.dataset.height);
@@ -55,14 +55,13 @@ export function playlistStudio() {
             this.previewScale = fitScale(this.width, this.height, window.innerWidth, window.innerHeight - 80, 64);
         },
         focusStudioProperty(ref) {
-            this.advanced = true;
-            this.showProperties = true;
-            this.mobilePanel = 'properties';
+            this.settingsPanel = ref === 'pageName' ? 'page' : 'canvas';
+            if (!this.$refs.settingsDialog.open) this.$refs.settingsDialog.showModal();
             this.$nextTick(() => this.$refs[ref]?.focus());
         },
         async editPageProperties(id) {
             if (this.pageId !== id && !await this.selectPage(id)) return;
-            if (this.selectWindow(null) !== false) this.focusStudioProperty('pageName');
+            this.focusStudioProperty('pageName');
         },
         async selectPage(id) {
             if (this.busy || this.gesture) return;

@@ -21,11 +21,10 @@ export class DevicePlayback {
     schedule(){if(this.dead || this.frame!==null)return;this.frame=this.raf(()=>{this.frame=null;this.queue=this.queue.then(()=>this.step()).catch(()=>{this.state='Paused';const page=this.manifest.pages[this.pageIndex];if(!this.dead && page)this.onChange({...this.snapshot(page),error:'ledger_unavailable'});});this.queue.finally(()=>{if(this.state==='Playing')this.schedule();});});}
     async finish(track,status,reason){if(!track.session)return;const result=await this.bridge.finish({id:track.session,status,reason,actual_played_ms:Math.floor(track.played)});if(!result.ok)throw Error(result.error);track.session=null;}
     async next(track,zone,page){
-        if(this.dead || track.done)return;
-        const content = page.durationMode === 'content';
-        if(track.failed.size+track.exhausted.size>=zone.items.length){track.item=null;track.done=content;return;}
+        if(this.dead || track.unplayable)return;
+        if(track.failed.size+track.exhausted.size>=zone.items.length){track.unplayable=true;track.firstPassDone=true;return;}
         for(let n=0;n<zone.items.length;n++){
-            if(content && track.index>=zone.items.length)break;
+            if(track.index>=zone.items.length)track.firstPassDone=true;
             const index=track.index++ % zone.items.length,item=zone.items[index];
             if(!item.available || track.failed.has(item.id) || track.exhausted.has(item.id))continue;
             const measured = this.metadata[item.src];
@@ -33,13 +32,14 @@ export class DevicePlayback {
             const duration = nativeAuto ? positive(measured?.duration) : itemDuration(item,this.metadata);
             if(duration===null){if(this.metadata[item.src]?.status==='error'){
                 track.failed.add(item.id);const result=await this.bridge.begin({itemId:item.id,pageId:page.id,zoneId:zone.id,durationMs:null});if(!result.ok)throw Error(result.error);if(result.value){const ended=await this.bridge.finish({id:result.value,status:'failed',reason:'metadata_error',actual_played_ms:0});if(!ended.ok)throw Error(ended.error);}
-            }else if(content){track.index--;return;}continue;}
+            }else if(page.durationMode==='content'){track.index--;return;}continue;}
             const expected = Math.max(1,Math.round(duration*1000));
             const result=await this.bridge.begin({itemId:item.id,pageId:page.id,zoneId:zone.id,durationMs:expected});
             if(!result.ok)throw Error(result.error);if(!result.value){track.exhausted.add(item.id);continue;}
             Object.assign(track,{item,session:result.value,played:0,expected,nativeAuto,checkpoint:0,wasReady:false,unready:0,cycle:track.cycle+1});return;
         }
-        track.item=null;track.done=content;
+        if(track.index>=zone.items.length)track.firstPassDone=true;
+        if(page.durationMode==='content')track.unplayable=true;
     }
     snapshot(page){return {state:this.state,page,seekVersion:0,time:this.time/1000,windows:page.zones.filter(z=>z.visible).map(zone=>{
         const track=this.tracks.get(zone.id),held=!track?.item && track?.last;
@@ -68,14 +68,19 @@ export class DevicePlayback {
                     else if(track.played-track.checkpoint>=1000){const result=await this.bridge.checkpoint({id:track.session,actual_played_ms:Math.floor(track.played)});if(!result.ok)throw Error(result.error);track.checkpoint=track.played;}
                 }
             }
-            if(!track.item)await this.next(track,zone,page);
+            if(!track.item && track.index>=zone.items.length)track.firstPassDone=true;
         }
         this.time+=dt;
-        const finished = content ? visible.every(zone=>this.tracks.get(zone.id)?.done) &&
+        const finished = content ? this.manifest.pages.length>1 && visible.every(zone=>this.tracks.get(zone.id)?.firstPassDone) &&
             (this.time>=1000 || [...this.tracks.values()].some(track=>track.last)) : this.time>=page.duration*1000;
         if(finished){
             for(const track of this.tracks.values())await this.finish(track,'interrupted','page_transition');
             this.tracks.clear();this.time=0;this.pageIndex=(this.pageIndex+1)%this.manifest.pages.length;page=this.manifest.pages[this.pageIndex];
+        } else {
+            for(const zone of visible){
+                const track=this.tracks.get(zone.id);
+                if(!track.item)await this.next(track,zone,page);
+            }
         }
         if(!this.dead)this.onChange({...this.snapshot(page),quotaEmpty:page.zones.filter(z=>z.visible).every(z=>{const t=this.tracks.get(z.id);return t && t.exhausted.size>=z.items.length;})});
     }

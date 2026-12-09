@@ -28,6 +28,46 @@ test('checkpoint 3 simultaneous sessions cannot reserve more than max plays and 
 });
 
 import { DevicePlayback, videoReady } from '../src/playback/device-engine.js';
+test('native Auto Windows restart on their own ended events and repeat while another Window runs', async () => {
+    const clip = (id, src) => ({ id, src, type: 'video', duration: null, available: true });
+    const layout = { pages: [{
+        id: 1, durationMode: 'content', zones: [
+            { id: 1, visible: true, z_index: 0, items: [clip(1, 'short')] },
+            { id: 2, visible: true, z_index: 1, items: [clip(2, 'long')] },
+        ],
+    }] };
+    let now = 0, session = 0;
+    const ended = new Set(), completed = [];
+    const engine = new DevicePlayback(layout, {
+        nativeVideo: true, now: () => now, raf: () => 1, cancel() {},
+        ready: zone => ended.has(zone) ? 'ended' : true,
+        bridge: {
+            begin: async () => ({ ok: true, value: ++session }),
+            finish: async event => { if (event.status === 'completed') completed.push(event.id); return { ok: true }; },
+            checkpoint: async () => ({ ok: true }),
+        },
+    });
+    engine.setMetadata('short', { duration: 2 });
+    engine.setMetadata('long', { duration: 5 });
+    engine.play();
+    const tick = async (second, ...finishedZones) => {
+        now = second * 1000;
+        ended.clear();
+        finishedZones.forEach(id => ended.add(id));
+        await engine.step();
+        return engine.snapshot(engine.manifest.pages[0]).windows.map(window => window.cycle);
+    };
+    assert.deepEqual(await tick(0), [1, 1]);
+    await tick(1);
+    assert.deepEqual(await tick(2, 1), [2, 1]);
+    await tick(3);
+    assert.deepEqual(await tick(4, 1), [3, 1]);
+    assert.deepEqual(await tick(5, 2), [3, 2]);
+    assert.deepEqual(await tick(6, 1), [4, 2]);
+    assert.deepEqual(completed, [1, 3, 2, 4]);
+    await engine.destroy();
+});
+
 test('device sequencing counts two concurrent Windows once and waits for durable completion before skip',async t=>{
  const f=await fixture(t),ledger=new PlaybackLedger(f.root,f.options);await ledger.init();
  const one={...item,maxPlays:1,type:'image',src:'one',available:true,duration:1};

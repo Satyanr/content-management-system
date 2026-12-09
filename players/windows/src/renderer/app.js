@@ -5,6 +5,34 @@ import { PlayerMetadataQueue } from '/playback/metadata.js';
 const $ = id => document.getElementById(id);
 let state, engine, renderer, pool, key, layout, latestPlayback=null,reporting=false,reportedKey=null, settingsDirty = false, repairing = false, audioVersion = 0;
 let displayOptionsKey;
+const syncLabels = {
+    preparing: 'Memeriksa cache playlist',
+    downloading: 'Mengunduh paket playlist',
+    verifying: 'Memverifikasi playlist',
+    ready: 'Paket playlist siap',
+    failed: 'Sinkronisasi gagal. Player akan mencoba lagi.',
+};
+const formatSize = bytes => bytes >= 1024 ** 2
+    ? (bytes / 1024 ** 2).toFixed(1) + ' MiB'
+    : bytes >= 1024 ? (bytes / 1024).toFixed(1) + ' KiB' : bytes + ' B';
+function updateDownload(progress, staging) {
+    const active = staging && progress && !['ready', 'failed'].includes(progress.phase);
+    $('content-download').hidden = !active;
+    if (!active) return;
+    const label = syncLabels[progress.phase];
+    const phase = $('content-download-phase');
+    if (phase.textContent !== label) phase.textContent = label;
+    const downloading = progress.phase === 'downloading' && progress.total > 0;
+    const bar = $('content-download-bar');
+    if (downloading) {
+        bar.max = progress.total;
+        bar.value = progress.received;
+    } else {
+        bar.removeAttribute('value');
+    }
+    $('content-download-percent').textContent = downloading ? Math.floor(100 * progress.received / progress.total) + '%' : '';
+    $('content-download-bytes').textContent = downloading ? formatSize(progress.received) + ' / ' + formatSize(progress.total) : '';
+}
 const cleanup = () => { pool?.destroy(); engine?.destroy(); renderer?.destroy(); pool = engine = renderer = null; };
 let playQueue=Promise.resolve();
 async function reportApplied(next){
@@ -33,13 +61,14 @@ async function play(next) {
 function update(next) {
     const audioChanged = state && (state.settings.muted !== next.settings.muted || state.settings.volume !== next.settings.volume);
     state = next; if (audioChanged) audioVersion++;
+    updateDownload(next.syncProgress, next.syncingContent);
     $('screen').dataset.canvasFit = next.settings.canvasFit;
     $('setup').hidden = next.configured && next.playback.state !== 'reactivation_required' && !repairing;
     $('activate').disabled = next.configured && !next.operatorUnlocked;
     $('connection').hidden = !!next.playback.layout;
     $('connection').textContent = `${next.online ? 'ONLINE' : 'OFFLINE'} · ${next.playback.state.replaceAll('_', ' ').toUpperCase()}`;
     playQueue=playQueue.then(()=>play(next.playback)).catch(()=>{key=null;$('connection').hidden=false;$('connection').textContent='PLAYBACK LEDGER ERROR - playback paused';});
-    const rows = { Device: next.deviceId ?? 'Not paired', CMS: next.cmsUrl || 'Not configured', Connection: next.online ? 'Online' : 'Offline', Schedule: next.playback.schedule?.name ?? 'None', Playlist: next.playback.layout?.name ?? 'None', Revision: next.revision ?? 'None', Update: next.syncingContent ? 'Downloading and verifying playlist' : 'Idle', 'Last successful sync': next.lastSync ?? 'Never', 'Cache size': (next.cacheBytes / 1024 ** 2).toFixed(1) + ' MiB', Version: next.version, 'Last error': next.lastError ?? 'None' };
+    const rows = { Device: next.deviceId ?? 'Not paired', CMS: next.cmsUrl || 'Not configured', Connection: next.online ? 'Online' : 'Offline', Schedule: next.playback.schedule?.name ?? 'None', Playlist: next.playback.layout?.name ?? 'None', Revision: next.revision ?? 'None', Update: syncLabels[next.syncProgress?.phase] ?? 'Idle', 'Last successful sync': next.lastSync ?? 'Never', 'Cache size': (next.cacheBytes / 1024 ** 2).toFixed(1) + ' MiB', Version: next.version, 'Last error': next.lastError ?? 'None' };
     $('status').replaceChildren(...Object.entries(rows).flatMap(([name, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; dd.textContent = value; return [dt, dd]; }));
     $('unlock-form').hidden = next.operatorUnlocked; $('settings-form').hidden = !next.operatorUnlocked;
     for (const id of ['sync', 'restart', 'repair']) $(id).disabled = !next.operatorUnlocked;

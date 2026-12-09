@@ -3,6 +3,14 @@
 <body>
 <main id="screen"><div id="canvas" hidden></div><div id="idle"><span class="eyebrow">CMS SIGNAGE PLAYER</span><h1 id="idle-title">Ready to connect</h1><p id="idle-message">Press Ctrl + Alt + O for operator settings.</p></div></main>
 <span id="connection" class="badge">OFFLINE</span>
+<section id="content-download" class="content-download" aria-label="Pembaruan playlist" hidden>
+    <div class="content-download-heading">
+        <strong id="content-download-phase" role="status">Menyiapkan pembaruan</strong>
+        <span id="content-download-percent"></span>
+    </div>
+    <progress id="content-download-bar" aria-label="Progres unduhan paket playlist"></progress>
+    <span id="content-download-bytes"></span>
+</section>
 <section id="setup" class="overlay" hidden><form id="activation" class="card"><span class="eyebrow">DEVICE SETUP</span><h1>Connect your display</h1><p>Enter a one-time activation code from your CMS workspace.</p><label>CMS server URL<input id="origin" type="url" placeholder="https://cms.example.com" required maxlength="2048"></label><label>Activation code<input id="code" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required maxlength="24"></label><button id="activate" type="submit">Activate device</button><p id="activation-error" role="alert"></p><button id="setup-operator" type="button" class="secondary">Operator settings</button></form></section>
 <aside id="operator" hidden><header><div><span class="eyebrow">LOCAL OPERATOR</span><h2>Display settings</h2></div><button id="close" class="secondary">Close</button></header>
 <p id="operation-error" role="alert"></p><dl id="status"></dl><form id="unlock-form" hidden><label>Operator PIN<input id="unlock-pin" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="12"></label><button>Unlock for 5 minutes</button></form>

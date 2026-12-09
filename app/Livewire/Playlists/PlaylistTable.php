@@ -3,6 +3,7 @@
 namespace App\Livewire\Playlists;
 
 use App\Models\Playlist;
+use App\Services\PlaylistDeviceSync;
 use App\Services\WorkspaceService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
@@ -194,7 +195,7 @@ class PlaylistTable extends Component
         return $companyId;
     }
 
-    public function render(WorkspaceService $workspaceService)
+    public function render(WorkspaceService $workspaceService, PlaylistDeviceSync $sync)
     {
         Gate::authorize('playlists.view');
         $companyId = $workspaceService->companyId();
@@ -206,10 +207,13 @@ class PlaylistTable extends Component
                 ->where('name', 'like', '%'.$this->search.'%'))
             ->latest()
             ->paginate(12);
+        $deviceSyncStatuses = $companyId !== null && $playlists->isNotEmpty() && Gate::allows('devices.view')
+            ? $sync->forPlaylists($playlists->getCollection(), $companyId) : [];
 
         return view('livewire.playlists.playlist-table', [
             'playlists' => $playlists,
             'hasWorkspace' => $companyId !== null,
+            'deviceSyncStatuses' => $deviceSyncStatuses,
         ]);
     }
 }

@@ -141,7 +141,7 @@ export function studioTimeline() {
         timelineTracks(){
             const page=this.playback.page;if(!page)return [];
             const from=this.timelineScroll/this.timelineScale(),to=(this.timelineScroll+this.timelineViewport)/this.timelineScale();
-            return page.zones.map(zone=>({zone,...trackSegments(zone,page,this.metadata,from,to)}));
+            return page.zones.map(zone=>({zone,...trackSegments(zone,page,this.metadata,from,to,undefined,this.playback.windowOffset)}));
         },
         isActiveSegment(segment,zoneId){const active=this.playback.windows.find(w=>w.zone.id===zoneId);return active?.item?.id===segment.item.id && this.playback.time>=segment.start && this.playback.time<segment.start+segment.duration;},
         fileExceedsPage(id){

@@ -47,6 +47,7 @@ export class PlayerRuntime {
         this.api = api;
         this.stagedPlayback = null;
         this.syncingContent = false;
+        this.syncProgress = null;
         const deviceId = this.identity.publicId;
         const syncer = new SyncManager({ api: this.api, store: this.store, publicId: deviceId, clock: this.clock,
             onPackage: m => this.seedLedger(m, deviceId),
@@ -55,8 +56,40 @@ export class PlayerRuntime {
                 this.stagedPlayback = staging && syncer.active ? this.current() : null;
                 this.syncingContent = staging;
                 this.notify();
+            },
+            onProgress: progress => {
+                if (this.syncer !== syncer || this.blocked || this.stopped) return;
+                this.syncProgress = progress;
+                this.notify();
+                const terminal = ['ready', 'failed'].includes(progress.phase);
+                if (terminal || !this.timers.has('content-sync')) {
+                    this.schedule('content-sync', () => this.reportContentSync(syncer), terminal ? 0 : 2500);
+                }
             } });
         this.syncer = syncer;
+    }
+    async reportContentSync(syncer) {
+        if (this.syncer !== syncer || this.stopped || this.blocked || syncer.reporting || syncer.progressUnsupported) return;
+        if (syncer.active?.schemaVersion === 1 && !this.syncingContent) return;
+        const progress = this.syncProgress;
+        if (!progress) return;
+        syncer.reporting = true;
+        let retry = 0;
+        try {
+            const { revision, phase, received, total } = progress;
+            await syncer.api.json('/api/device/content-sync', {
+                method: 'POST', signal: AbortSignal.timeout(5000),
+                body: { revision, phase, received_bytes: received, total_bytes: total },
+            });
+        } catch (error) {
+            if ([404, 405].includes(error.status)) syncer.progressUnsupported = true;
+            else if (![401, 409, 422].includes(error.status)) retry = Math.max(5000, error.retryAfter || 0);
+        } finally {
+            syncer.reporting = false;
+            if (this.syncer === syncer && !syncer.progressUnsupported && (retry || progress !== this.syncProgress)) {
+                this.schedule('content-sync', () => this.reportContentSync(syncer), retry || 2500);
+            }
+        }
     }
     async seedLedger(manifest, deviceId = this.identity.publicId){
         if(manifest.schemaVersion!==2)return;
@@ -152,7 +185,7 @@ export class PlayerRuntime {
     snapshot() {
         const segment = this.current(), active = this.syncer?.active;
         return { version: this.version, configured: !!this.identity, deviceId: this.identity?.publicId ?? null, cmsUrl: this.identity?.origin ?? '', ...this.state,
-            revision: active?.revision ?? null, syncingContent: !!this.syncingContent, settings: this.settings, pinConfigured: !!this.lock?.saved, operatorUnlocked: this.lock?.unlocked ?? true,
+            revision: active?.revision ?? null, syncingContent: !!this.syncingContent, syncProgress: this.syncProgress, settings: this.settings, pinConfigured: !!this.lock?.saved, operatorUnlocked: this.lock?.unlocked ?? true,
             playback: { schemaVersion:active?.schemaVersion ?? 1, revision:active?.revision, commandId:segment.commandId??null,state: segment.state, schedule: segment.schedule ? { id: segment.schedule.id, name: segment.schedule.name } : null,
                 key: playbackKey(segment, active?.media ?? []), startUtc: segment.startUtc ?? null, utc: this.clock.now(),
                 layout: segment.playlist ? adaptPlaylist(segment.playlist, active.media) : null } };

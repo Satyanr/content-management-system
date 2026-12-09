@@ -160,10 +160,16 @@ test('a closed media connection resumes without replacing the current playlist e
     Object.assign(finish, { id: 2, sort_order: 2, background: '#304412' });
     finish.zones[0].id = 2;
     Object.assign(finish.zones[0].items[0], { id: 2, mediaId: 3, title: 'Replacement poster' });
+    const secondWindow = structuredClone(finish.zones[0]);
+    Object.assign(secondWindow, { id: 3, x: 960, width: 960, z_index: 1 });
+    Object.assign(secondWindow.items[0], { id: 3, mediaId: 1, title: 'Long Window', duration: 4 });
+    start.zones[0].width = 960;
+    start.zones.push(secondWindow);
     next.playlists[0].pages.push(finish);
-    next.media = [mediaEntry(2, 'video', 'video/webm'), mediaEntry(3, 'image', 'image/png')];
+    next.media = [mediaEntry(1, 'image', 'image/png'), mediaEntry(2, 'video', 'video/webm'), mediaEntry(3, 'image', 'image/png')];
 
     let offered = old, slowFile, fastFileSent = false, posterRequests = 0, resumedRange;
+    const syncReports = [];
     let redirectActivation = true, redirectedRequests = 0;
     const server = createServer((request, response) => {
         const json = (body, status = 200) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
@@ -179,6 +185,12 @@ test('a closed media connection resumes without replacing the current playlist e
         if (request.headers.authorization !== 'Bearer ' + token) return json({ error: { code: 'invalid_token' } }, 401);
         if (request.url === '/api/device/heartbeat') return json({ heartbeat_interval_seconds: 60 });
         if (request.url === '/api/device/playback-state') return json({});
+        if (request.url === '/api/device/content-sync') {
+            let body = '';
+            request.on('data', chunk => { body += chunk; });
+            request.on('end', () => { syncReports.push(JSON.parse(body)); json({ accepted: true }); });
+            return;
+        }
         if (request.url === '/api/device/playback-events') {
             let body = '';
             request.on('data', chunk => { body += chunk; });
@@ -234,7 +246,7 @@ test('a closed media connection resumes without replacing the current playlist e
         offered = next;
         await page.evaluate(() => window.player.sync());
         await expect.poll(() => Boolean(slowFile && fastFileSent)).toBe(true);
-        const fastBlob = path.join(directory, 'content', 'blobs', next.media[0].checksum.value);
+        const fastBlob = path.join(directory, 'content', 'blobs', next.media[1].checksum.value);
         await expect.poll(async () => (await readFile(fastBlob).catch(() => Buffer.alloc(0))).equals(clip)).toBe(true);
         await expect.poll(() => page.evaluate(() => window.player.status().then(result => ({ revision: result.value.revision, staging: result.value.syncingContent })))).toEqual({
             revision: old.revision, staging: true,
@@ -242,17 +254,27 @@ test('a closed media connection resumes without replacing the current playlist e
         await expect(page.locator('#canvas video')).toHaveCount(0);
         await expect(page.locator('#canvas img')).toHaveAttribute('src', 'signage-media://cache/' + old.media[0].checksum.value);
 
-        const partial = path.join(directory, 'content', 'blobs', next.media[1].checksum.value + '.part');
+        const partial = path.join(directory, 'content', 'blobs', next.media[2].checksum.value + '.part');
         await expect.poll(async () => (await readFile(partial).catch(() => Buffer.alloc(0))).length).toBe(1);
+        const downloadBar = page.getByRole('progressbar', { name: 'Progres unduhan paket playlist' });
+        await expect(downloadBar).toBeVisible();
+        await expect(downloadBar).toHaveAttribute('value', String(clip.length + 1));
+        await expect(downloadBar).toHaveAttribute('max', String(clip.length + replacementPoster.length));
+        await expect.poll(() => syncReports.find(report => report.revision === next.revision && report.phase === 'downloading')).toMatchObject({
+            received_bytes: clip.length + 1, total_bytes: clip.length + replacementPoster.length,
+        });
         slowFile.destroy();
         await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.lastError))).toBe('download_interrupted');
         await expect(page.locator('#canvas video')).toHaveCount(0);
         await expect(page.locator('#canvas img')).toHaveAttribute('src', 'signage-media://cache/' + old.media[0].checksum.value);
 
         await expect.poll(() => page.evaluate(() => window.player.status().then(result => result.value.revision)), { timeout: 12000 }).toBe(next.revision);
+        await expect(downloadBar).toBeHidden();
+        await expect.poll(() => syncReports.some(report => report.revision === next.revision && report.phase === 'ready')).toBe(true);
         expect(resumedRange).toBe('bytes=1-');
         const video = page.locator('#canvas video');
         await expect(video).toBeVisible();
+        const firstLoop = await video.elementHandle();
         const times = await video.evaluate(node => new Promise((resolve, reject) => {
             const frames = [];
             const timeout = setTimeout(() => reject(Error('Video did not present 30 frames')), 5000);
@@ -265,6 +287,9 @@ test('a closed media connection resumes without replacing the current playlist e
         }));
         expect(times.at(-1) - times[0]).toBeGreaterThan(1);
         expect(times.every((time, index) => index === 0 || time >= times[index - 1])).toBe(true);
+        await expect.poll(() => firstLoop.evaluate(node => node.isConnected), { timeout: 2500 }).toBe(false);
+        await expect(video).toBeVisible();
+        await expect(page.getByAltText('Long Window')).toBeVisible();
         await expect(page.locator('#canvas img')).toHaveAttribute('alt', 'Replacement poster');
     } finally {
         slowFile?.destroy();

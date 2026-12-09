@@ -17,7 +17,7 @@ class Device extends Model
 
     protected function casts(): array
     {
-        return ['screen_width' => 'integer', 'screen_height' => 'integer', 'last_seen_at' => UtcDateTime::class, 'activated_at' => UtcDateTime::class, 'heartbeat' => 'array', 'playlist_command_at' => UtcDateTime::class, 'playback_reported_at' => UtcDateTime::class];
+        return ['screen_width' => 'integer', 'screen_height' => 'integer', 'last_seen_at' => UtcDateTime::class, 'activated_at' => UtcDateTime::class, 'heartbeat' => 'array', 'content_sync' => 'array', 'playlist_command_at' => UtcDateTime::class, 'playback_reported_at' => UtcDateTime::class];
     }
 
     protected static function booted(): void

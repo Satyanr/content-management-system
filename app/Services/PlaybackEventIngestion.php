@@ -71,12 +71,12 @@ class PlaybackEventIngestion
         abort_unless($package, 422);
         $grants = json_decode($package->grants, true);
         abort_unless(collect($grants['plan'] ?? [])->contains(fn ($e) => $e['playlistId'] === $valid['playlist_id'] && $e['commandId'] === $valid['command_id']), 422);
-        DB::transaction(function () use ($device, $valid) {
+        DB::transaction(function () use ($device, $valid, $grants) {
             $locked = Device::lockForUpdate()->findOrFail($device->id);
             if ($locked->reported_command_id !== $valid['command_id'] || $locked->reported_playlist_id !== $valid['playlist_id']) {
                 DB::table('device_playlist_changes')->insert(['company_id' => $device->company_id, 'device_id' => $device->id, 'playlist_id' => $valid['playlist_id'], 'user_id' => null, 'source' => 'player_report', 'manifest_revision' => $valid['revision'], 'command_id' => $valid['command_id'] ?? 'none', 'created_at' => now()]);
             }
-            $locked->forceFill(['reported_playlist_id' => $valid['playlist_id'], 'reported_command_id' => $valid['command_id'], 'reported_revision' => $valid['revision'], 'playback_reported_at' => now(), 'pending_playback_events' => $valid['pending_events']])->save();
+            $locked->forceFill(['reported_playlist_id' => $valid['playlist_id'], 'reported_playlist_version' => $grants['playlistVersions'][$valid['playlist_id']] ?? null, 'reported_command_id' => $valid['command_id'], 'reported_revision' => $valid['revision'], 'playback_reported_at' => now(), 'pending_playback_events' => $valid['pending_events']])->save();
         });
 
         return ['accepted' => true];

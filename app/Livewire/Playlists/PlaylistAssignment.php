@@ -5,8 +5,10 @@ namespace App\Livewire\Playlists;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Services\DevicePlaylistAssignment;
+use App\Services\PlaylistDeviceSync;
 use App\Services\PlaylistWorkspace;
 use App\Services\WorkspaceService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -51,12 +53,14 @@ class PlaylistAssignment extends Component
         session()->flash('success', 'Perintah tersimpan. Perangkat offline menunggu sinkronisasi.');
     }
 
-    public function render()
+    public function render(PlaylistDeviceSync $sync)
     {
         $playlist = $this->playlist();
         $devices = Device::forCompany($this->companyId)->when($this->group !== '', fn ($q) => $q->whereHas('groups', fn ($q) => $q->where('device_groups.company_id', $this->companyId)->where('device_groups.id', $this->group)))->orderBy('name')->limit(1000)->get();
         $assigned = Device::forCompany($this->companyId)->where(fn ($q) => $q->where('primary_playlist_id', $playlist->id)->orWhere('reported_playlist_id', $playlist->id))->orderBy('name')->get();
 
-        return view('livewire.playlists.playlist-assignment', ['playlist' => $playlist, 'devices' => $devices, 'assigned' => $assigned, 'groups' => DeviceGroup::where('company_id', $this->companyId)->orderBy('name')->get()]);
+        $statuses = $sync->forPlaylists(new Collection([$playlist]), $this->companyId)[$playlist->id] ?? [];
+
+        return view('livewire.playlists.playlist-assignment', ['playlist' => $playlist, 'devices' => $devices, 'assigned' => $assigned, 'statuses' => $statuses, 'groups' => DeviceGroup::where('company_id', $this->companyId)->orderBy('name')->get()]);
     }
 }

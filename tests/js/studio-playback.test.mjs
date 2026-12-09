@@ -34,7 +34,7 @@ test('Window sequences loop within the Page and change Page independently of unf
     engine.destroy();
 });
 
-test('content timing waits for the real video duration and holds a finished shorter window', () => {
+test('content timing waits for metadata and repeats shorter Windows until the Page changes', () => {
     const input = manifest();
     const clip = video(2, null, null);
     input.pages[1].duration = 2;
@@ -48,9 +48,32 @@ test('content timing waits for the real video duration and holds a finished shor
     engine.setMetadata(clip.src, {status: 'ready', duration: 7.25});
     assert.equal(engine.manifest.pages[0].duration, 10.25);
     assert.equal(at(14).windows[0].item.id, 2);
-    assert.equal(engine.snapshot().windows[1].held, true);
+    assert.equal(engine.snapshot().windows[1].cycle, 1);
+    assert.equal(engine.snapshot().windows[1].localTime, 1);
+    assert.deepEqual(trackSegments(engine.manifest.pages[0].zones[1], engine.manifest.pages[0], {}, 0, 11)
+        .segments.map(segment => segment.start), [0, 5, 10]);
     assert.equal(at(18.2).page.id, 1);
     assert.equal(at(18.3).page.id, 2);
+    engine.destroy();
+});
+
+test('a single content Page keeps each Window in phase across playlist wrap and supports seeking', () => {
+    const input = manifest();
+    input.pages = [{
+        ...input.pages[1], durationMode: 'content',
+        zones: [zone(1, [video(1, null, 3)]), zone(2, [video(2, null, 5)])],
+    }];
+    const { engine, at } = clockFixture(input);
+    engine.play();
+    assert.equal(at(4).windows[0].localTime, 1);
+    const wrapped = at(5.5);
+    assert.equal(wrapped.pageTime, 0.5);
+    assert.deepEqual(wrapped.windows.map(window => window.localTime), [2.5, 0.5]);
+    assert.deepEqual(trackSegments(wrapped.page.zones[0], wrapped.page, {}, 0, 5, undefined, wrapped.windowOffset)
+        .segments.map(({ start, duration }) => [start, duration]), [[0, 1], [1, 3], [4, 1]]);
+    assert.deepEqual(at(7).windows.map(window => window.cycle), [2, 1]);
+    engine.seek(1);
+    assert.deepEqual(engine.snapshot().windows.map(window => window.localTime), [1, 1]);
     engine.destroy();
 });
 

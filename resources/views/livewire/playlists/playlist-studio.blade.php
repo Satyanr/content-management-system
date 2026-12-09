@@ -28,6 +28,10 @@
         @if ($errors->any()) <div role="alert" class="text-red-700">{{ $errors->first() }}</div> @endif
     </div>
 
+    @can('devices.view')
+        @livewire('playlists.playlist-device-sync-status', ['playlistId' => $playlist->id], key('playlist-device-sync-'.$playlist->id))
+    @endcan
+
     <nav class="studio-mobile-tabs shrink-0 gap-1 px-3 pb-2" aria-label="Panel Studio">
         <button type="button" @click="mobilePanel = 'canvas'" :aria-pressed="mobilePanel === 'canvas'" class="studio-button min-w-0 flex-1"><x-studio-icon name="monitor" /> Kanvas</button>
         <button type="button" @click="mobilePanel = 'library'; showPages = true" :aria-pressed="mobilePanel === 'library'" class="studio-button min-w-0 flex-1"><x-studio-icon name="page" /> Page &amp; Media</button>
@@ -46,7 +50,7 @@
                     <x-studio-icon name="monitor" class="studio-accent" />
                     <div class="min-w-0">
                         <h1 class="truncate text-sm font-semibold">{{ $activePage?->name ?? 'Kanvas' }}</h1>
-                        <button type="button" class="text-left text-xs studio-muted hover:underline" @click="focusStudioProperty('canvasWidth')" title="Atur resolusi kanvas">{{ $playlist->canvas_width }} &times; {{ $playlist->canvas_height }} px</button>
+                        <button type="button" class="inline-flex items-center gap-1 text-left text-xs studio-muted hover:underline" @click="focusStudioProperty('canvasWidth')" aria-label="Pengaturan Kanvas" title="Atur resolusi kanvas"><x-studio-icon name="settings" class="h-3.5 w-3.5" /> {{ $playlist->canvas_width }} &times; {{ $playlist->canvas_height }} px</button>
                     </div>
                 </div>
                 <div class="flex items-center gap-1">
@@ -85,23 +89,36 @@
             <div x-cloak x-show="timelineOpen" class="studio-inline-timeline max-h-[46dvh] shrink-0 overflow-y-auto">@include('livewire.playlists.studio.timeline', ['inPreview' => false])</div>
         </main>
 
-        <aside x-show="showProperties" :style="{ width: rightWidth + 'px' }" class="studio-panel studio-properties-panel shrink-0 overflow-y-auto" aria-label="Studio library and properties">
-            <header class="sticky top-0 z-10 flex items-center gap-2 border-b studio-rule bg-white px-4 py-3">
-                <x-studio-icon name="panel" class="studio-accent" /><h2 class="flex-1 text-sm font-semibold">Inspektor</h2>
-                <button type="button" @click="advanced = !advanced" :aria-pressed="advanced" class="studio-button min-[980px]:!hidden">Lanjutan</button>
+        <aside x-show="showProperties" :style="{ width: rightWidth + 'px' }" class="studio-panel studio-properties-panel shrink-0 overflow-y-auto" aria-label="Inspektor Window dan Media">
+            <header class="sticky top-0 z-10 space-y-3 border-b studio-rule bg-white px-3 py-3">
+                <div class="grid grid-cols-2 gap-1 rounded-lg studio-subtle p-1" role="group" aria-label="Pengaturan Window dan Media">
+                    <button type="button" @click="inspectorTab = 'window'" :aria-pressed="inspectorTab === 'window'" class="studio-button justify-center"><x-studio-icon name="layers" /> Window</button>
+                    <button type="button" @click="inspectorTab = 'media'" :aria-pressed="inspectorTab === 'media'" class="studio-button justify-center"><x-studio-icon name="image" /> Media</button>
+                </div>
+                <label class="studio-label block" x-show="Object.keys(zones).length">Window aktif
+                    <select x-effect="$el.value = selectedZoneId ?? ''" @change="selectWindow(Number($event.target.value) || null); $event.target.value = selectedZoneId ?? ''" class="studio-input mt-1">
+                        <option value="">Pilih Window</option>
+                        @foreach ($activePage?->zones ?? [] as $zone)
+                            <option wire:key="inspector-window-{{ $zone->id }}" value="{{ $zone->id }}">{{ $zone->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
             </header>
             <div class="p-3 sm:p-4">
-                <p x-show="!selectedZoneId" class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs leading-relaxed studio-muted">Pilih Window untuk mengatur posisi, ukuran, atau isi media.</p>
-                @include('livewire.playlists.studio.window-properties')
-                @include('livewire.playlists.studio.media-properties')
-                <details open class="mt-4 border-t studio-rule pt-3">
-                    <summary class="mb-3 cursor-pointer text-sm font-semibold">Daftar Window &amp; urutan media</summary>
+                <p x-show="!selectedZoneId" class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs leading-relaxed studio-muted">Pilih Window di kanvas atau dari daftar di atas.</p>
+                <section x-cloak x-show="inspectorTab === 'window' && selectedZoneId">
+                    @include('livewire.playlists.studio.window-properties')
+                    <button type="button" @click="advanced = !advanced" :aria-pressed="advanced" class="studio-button mt-3 w-full justify-center min-[980px]:!hidden"><x-studio-icon name="settings" /> Opsi lanjutan</button>
+                </section>
+                <section x-cloak x-show="inspectorTab === 'media' && selectedZoneId">
+                    <p x-show="!selectedMediaId" class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs studio-muted">Tambahkan media dari pustaka ke Window ini.</p>
                     @include('livewire.playlists.studio.file-window')
-                </details>
-                <section x-cloak x-show="advanced" class="mt-4 border-t studio-rule pt-4">@include('livewire.playlists.studio.properties')</section>
+                    @include('livewire.playlists.studio.media-properties')
+                </section>
             </div>
         </aside>
     </div>
 
+    @include('livewire.playlists.studio.properties')
     @include('livewire.playlists.studio.playback-preview')
 </div>

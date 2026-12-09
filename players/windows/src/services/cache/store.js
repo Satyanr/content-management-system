@@ -46,14 +46,17 @@ export class ContentStore {
         const expected = assets.reduce((total, asset) => total + asset.size, 0);
         if (!Number.isSafeInteger(expected) || expected > this.maxBytes) throw new Error('cache_limit_exceeded');
         await this.gc(manifest);
+        const pending = [];
         let missing = 0;
         for (const asset of assets) {
             if (await this.verified(asset)) continue;
+            pending.push(asset);
             const partial = await stat(this.blob(asset.checksum.value, true)).then(file => file.size).catch(() => 0);
             missing += asset.size - Math.min(asset.size, partial);
         }
         const free = await statfs(this.root);
         if (free.bavail * free.bsize < missing + 256 * 1024 ** 2 || await this.usage() + missing > this.maxBytes) throw new Error('disk_space_insufficient');
+        return pending;
     }
     async gc(staged = null) {
         const keep = new Set(staged?.media.map(a => a.checksum.value) ?? []), revisions = new Set();

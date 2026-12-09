@@ -30,6 +30,7 @@
         'settings' => 'M4 7h16M4 17h16M8 4v6m8 4v6',
         'page' => 'M14 2H6a2 2 0 0 0-2 2v16h16V8ZM14 2v6h6M8 13h8m-8 4h5',
         'monitor' => 'M3 4h18v13H3ZM8 21h8m-4-4v4',
+        'device' => 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm4 16h2',
         'trash' => 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
         'image' => 'M3 3h18v18H3ZM3 16l5-5 4 4 3-3 6 6M16 7h.01',
         'video' => 'M3 5h13v14H3ZM16 10l5-4v12l-5-4',

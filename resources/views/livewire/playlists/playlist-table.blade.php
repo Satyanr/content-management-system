@@ -1,4 +1,4 @@
-<div>
+<div wire:poll.15s.visible>
     <x-cms.alert />
 
     @if (! $hasWorkspace)
@@ -49,6 +49,9 @@
                         <span>{{ $playlist->canvas_width }} × {{ $playlist->canvas_height }} px</span>
                         <span>{{ $playlist->pages_count }} page(s)</span>
                     </div>
+                    @can('devices.view')
+                        <x-cms.playlist-device-sync-status :playlist-id="$playlist->id" :statuses="$deviceSyncStatuses[$playlist->id] ?? []" />
+                    @endcan
                     <div class="border-t border-gray-100 pt-3">
                         <div class="flex flex-wrap gap-2">
                             <a href="{{ route('admin.playlists.studio', $playlist->id) }}" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Open Studio</a>

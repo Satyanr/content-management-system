@@ -1,8 +1,6 @@
 <template x-if="mediaForm && selectedMediaId">
-    <form @submit.prevent="saveMedia()" @input="mediaDirty = true" class="mt-5 space-y-3 border-t studio-rule pt-4">
-        <h2 class="text-sm font-semibold studio-accent">Isi gambar / video</h2>
-        <p class="text-xs leading-relaxed studio-muted">Zoom dan geser hanya mengubah isi media ini. Kotak Window dan file asli tetap sama.</p>
-        <label class="studio-label block">Item dalam Window<select :value="selectedMediaId" @change="selectMedia(Number($event.target.value)); $event.target.value = selectedMediaId" class="studio-input mt-1"><template x-for="item in zones[selectedZoneId]?.items || []" :key="item.id"><option :value="item.id" x-text="item.title"></option></template></select></label>
+    <form @submit.prevent="saveMedia()" @input="mediaDirty = true" class="mt-4 space-y-3 border-t studio-rule pt-4">
+        <h2 class="text-sm font-semibold studio-accent">Tampilan media</h2>
         <fieldset :disabled="!canEdit || !canMedia || busy || !!gesture" class="space-y-3">
             <label class="studio-label block">Zoom <span x-text="Math.round(mediaForm.scale * 100) + '%'"></span><input aria-label="Zoom media" type="range" min="1" max="5" step="0.05" x-model.number="mediaForm.scale" class="mt-2 w-full"></label>
             <label class="studio-label block">Geser horizontal <span x-text="mediaForm.offset_x + '%'"></span><input aria-label="Geser media horizontal" type="range" min="-100" max="100" step="1" x-model.number="mediaForm.offset_x" class="mt-2 w-full"></label>

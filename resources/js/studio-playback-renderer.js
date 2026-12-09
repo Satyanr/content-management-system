@@ -105,11 +105,13 @@ export class PlaybackRenderer {
             video.loop=(positive(entry.active.item.duration) ?? 0)>duration+0.025;
         }else{
             const target=Math.min(entry.active.localTime%duration,Math.max(0,duration-0.001));
+            const sameCycle = entry.cycle === entry.active.cycle;
             // A pending seek settles to the latest clock target.
-            if(!video.seeking && Math.abs(video.currentTime-target)>(snapshot.state==='Playing' && !force && !entry.active.held && entry.seekVersion===snapshot.seekVersion?0.3:0.025)) {
+            if(!video.seeking && Math.abs(video.currentTime-target)>(snapshot.state==='Playing' && !force && sameCycle && entry.seekVersion===snapshot.seekVersion?0.3:0.025)) {
                 try{video.currentTime=target;}catch{ return; }
             }
             entry.seekVersion=snapshot.seekVersion;
+            entry.cycle=entry.active.cycle;
         }
         if(snapshot.state==='Playing' && !entry.active.held && !(this.nativeVideo && video.ended)) {
             if(entry.attempt!==audioVersion || (!entry.blocked && video.paused && !video.seeking)) {

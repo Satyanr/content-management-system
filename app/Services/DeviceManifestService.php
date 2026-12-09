@@ -90,9 +90,16 @@ class DeviceManifestService
             }
         }
         unset($layout,$page,$zone,$item);
-        $manifest['revision'] = hash('sha256', json_encode($this->canonical(['manifest' => $revisionManifest, 'scheduleRules' => $version === 2 ? $devicePlan['rules'] : $rules]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $revisionData = ['manifest' => $revisionManifest, 'scheduleRules' => $version === 2 ? $devicePlan['rules'] : $rules];
+        if ($version === 2) {
+            $revisionData['playlistVersions'] = app(PlaylistDeviceSync::class)->versions($playlists, $device->company_id);
+        }
+        $manifest['revision'] = hash('sha256', json_encode($this->canonical($revisionData), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         if ($version === 2) {
             $grants = ['plan' => array_merge($plan, [$devicePlan['fallbackSelection']]), 'scheduleIds' => collect($plan)->push($devicePlan['fallbackSelection'])->pluck('schedule.id')->filter()->unique()->values()->all(), 'commands' => array_values(array_unique(array_filter(array_column($plan, 'commandId')))), 'playlistIds' => array_column($layouts, 'id'), 'items' => []];
+            $grants['playlistVersions'] = $revisionData['playlistVersions'];
+            $grants['primaryCommandId'] = $manifest['commandId'];
+            $grants['mediaBytes'] = $media->where('available', true)->unique('checksum.value')->sum('size');
             foreach ($layouts as $layout) {
                 foreach ($layout['pages'] as $page) {
                     foreach ($page['zones'] as $zone) {

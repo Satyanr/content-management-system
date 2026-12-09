@@ -24,6 +24,5 @@
             </div>
             <button type="button" x-show="advanced" @click="deleteWindow(selectedZoneId)" class="studio-button w-full justify-center !text-red-700"><x-studio-icon name="trash" />Hapus Window</button>
         </fieldset>
-        <p class="text-xs studio-muted">Posisi kotak Window terpisah dari zoom isi media. Buka kunci sebelum mengubah ukuran.</p>
     </form>
 </template>

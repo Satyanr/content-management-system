@@ -8,6 +8,7 @@ use App\Models\PlaylistZoneItem;
 use App\Models\Schedule;
 use App\Services\DeviceManifestService;
 use App\Services\DeviceMediaFile;
+use App\Services\PlaylistDeviceSync;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
@@ -52,6 +53,13 @@ class PlayerController extends Controller
         }
 
         return response()->json($manifest, 200, $headers);
+    }
+
+    public function contentSync(Request $request, PlaylistDeviceSync $service)
+    {
+        $service->report($request->attributes->get('device_credential')->device, $request->all());
+
+        return response()->json(['accepted' => true]);
     }
 
     public function media(Request $request, string $media, DeviceManifestService $service, DeviceMediaFile $files)
