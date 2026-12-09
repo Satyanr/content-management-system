@@ -2,7 +2,7 @@
 
 @section('content')
     <x-cms.page-header
-        title="Settings"
+        title="{{ __('Settings') }}"
         subtitle="Manage global and company settings."
     />
 

@@ -1,11 +1,11 @@
 <div class="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
     <div class="flex min-w-0 items-center gap-2">
         <x-studio-icon name="page" class="studio-accent" />
-        <h2 class="text-sm font-semibold">Pages</h2>
+        <h2 class="text-sm font-semibold">{{ __('Pages') }}</h2>
         <span class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-900">{{ $pages->count() }}</span>
     </div>
     @can('playlists.edit')
-        <button type="button" @click="addPage()" :disabled="busy || !!gesture" wire:loading.attr="disabled" class="studio-button !px-2" title="Tambah Page" aria-label="Tambah Page"><x-studio-icon name="plus" /></button>
+        <button type="button" @click="addPage()" :disabled="busy || !!gesture" wire:loading.attr="disabled" class="studio-button !px-2" title="{{ __('Tambah Page') }}" aria-label="{{ __('Tambah Page') }}"><x-studio-icon name="plus" /></button>
     @endcan
 </div>
 
@@ -20,18 +20,18 @@
                 </span>
                 <span class="min-w-0 flex-1">
                     <span class="block truncate text-xs font-semibold" title="{{ $page->name }}">{{ $page->name }}</span>
-                    <span class="mt-1 block text-[11px] studio-muted" x-text="pageDurationLabel({{ $page->id }}, {{ $page->zones_count }})">Otomatis &middot; {{ $page->zones_count }} Window</span>
+                    <span class="mt-1 block text-[11px] studio-muted" x-text="pageDurationLabel({{ $page->id }}, {{ $page->zones_count }})">{{ __('Otomatis ·') }} {{ $page->zones_count }} Window</span>
                 </span>
             </button>
             @can('playlists.edit')
                 <div class="flex items-center justify-between border-t studio-rule px-2.5 py-1">
-                    <button type="button" class="py-1 text-xs font-medium studio-accent hover:underline" @click="editPageProperties({{ $page->id }})">Pengaturan Page</button>
-                    <button type="button" wire:click="deletePage({{ $page->id }})" wire:confirm="Hapus Page beserta semua Window di dalamnya?" :disabled="busy || !!gesture || {{ $pages->count() <= 1 ? 'true' : 'false' }}" wire:loading.attr="disabled" class="rounded-md p-1 text-slate-600 hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-30" title="Hapus Page" aria-label="Delete {{ $page->name }}"><x-studio-icon name="trash" /></button>
+                    <button type="button" class="py-1 text-xs font-medium studio-accent hover:underline" @click="editPageProperties({{ $page->id }})">{{ __('Pengaturan Page') }}</button>
+                    <button type="button" wire:click="deletePage({{ $page->id }})" wire:confirm="{{ __('Hapus Page beserta semua Window di dalamnya?') }}" :disabled="busy || !!gesture || {{ $pages->count() <= 1 ? 'true' : 'false' }}" wire:loading.attr="disabled" class="rounded-md p-1 text-slate-600 hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-30" title="{{ __('Hapus Page') }}" aria-label="Delete {{ $page->name }}"><x-studio-icon name="trash" /></button>
                 </div>
             @endcan
         </div>
     @empty
-        <p class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs studio-muted">Belum ada Page.</p>
+        <p class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs studio-muted">{{ __('Belum ada Page.') }}</p>
     @endforelse
     @error('pages') <p class="text-xs text-red-700" role="alert">{{ $message }}</p> @enderror
 </div>

@@ -106,7 +106,7 @@ class MenuTable extends Component
         $this->closeModal();
         $this->resetForm();
 
-        session()->flash('success', $message);
+        session()->flash('success', __($message));
     }
 
     public function delete(int $id, MenuService $menuService): void
@@ -117,7 +117,7 @@ class MenuTable extends Component
 
         $menuService->delete($menu);
 
-        session()->flash('success', 'Menu deleted successfully.');
+        session()->flash('success', __('Menu deleted successfully.'));
     }
 
     public function render()

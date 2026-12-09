@@ -50,7 +50,7 @@ class PlaylistAssignment extends Component
     {
         $this->playlist();
         app(DevicePlaylistAssignment::class)->apply($this->playlistId, $this->selected);
-        session()->flash('success', 'Perintah tersimpan. Perangkat offline menunggu sinkronisasi.');
+        session()->flash('success', __('Perintah tersimpan. Perangkat offline menunggu sinkronisasi.'));
     }
 
     public function render(PlaylistDeviceSync $sync)

@@ -1,11 +1,11 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-4">
-        <input type="text" wire:model.live="search" placeholder="Search roles..."
+        <input type="text" wire:model.live="search" placeholder="{{ __('Search roles...') }}"
             class="w-full md:w-80 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
 
         @can('roles.create')
             <x-cms.button wire:click="openModal">
-                Add Role
+                {{ __('Add Role') }}
             </x-cms.button>
         @endcan
     </div>
@@ -14,10 +14,10 @@
 
     <x-cms.table>
         <x-slot name="head">
-            <x-cms.table-header>Role Name</x-cms.table-header>
-            <x-cms.table-header>Guard</x-cms.table-header>
-            <x-cms.table-header>Created</x-cms.table-header>
-            <x-cms.table-header align="right">Action</x-cms.table-header>
+            <x-cms.table-header>{{ __('Role Name') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Guard') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Created') }}</x-cms.table-header>
+            <x-cms.table-header align="right">{{ __('Action') }}</x-cms.table-header>
         </x-slot>
 
         @forelse ($roles as $role)
@@ -37,14 +37,14 @@
                 <x-cms.table-cell align="right" class="space-x-2">
                     @can('roles.edit')
                         <x-cms.action-link wire:click="edit({{ $role->id }})">
-                            Edit
+                            {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
                     @can('roles.delete')
                         <x-cms.action-link color="red" wire:click="delete({{ $role->id }})"
-                            wire:confirm="Are you sure you want to delete this role?">
-                            Delete
+                            wire:confirm="{{ __('Are you sure you want to delete this role?') }}">
+                            {{ __('Delete') }}
                         </x-cms.action-link>
                     @endcan
                 </x-cms.table-cell>
@@ -67,11 +67,11 @@
 
         <form wire:submit.prevent="save">
             <div class="p-4 space-y-4">
-                <x-cms.input label="Role Name" name="name" wire:model="name" />
+                <x-cms.input label="{{ __('Role Name') }}" name="name" wire:model="name" />
 
                 <div>
                     <label class="block mb-2 text-sm font-medium text-gray-900">
-                        Permissions
+                        {{ __('Permissions') }}
                     </label>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border rounded-lg p-3">
@@ -85,11 +85,11 @@
 
             <div class="flex justify-end gap-2 p-4 border-t">
                 <x-cms.button color="secondary" wire:click="closeModal">
-                    Cancel
+                    {{ __('Cancel') }}
                 </x-cms.button>
 
                 <x-cms.button type="submit">
-                    Save
+                    {{ __('Save') }}
                 </x-cms.button>
             </div>
         </form>

@@ -94,7 +94,7 @@ class UserTable extends Component
         $this->closeModal();
         $this->resetForm();
 
-        $this->success($message);
+        $this->success(__($message));
     }
 
     public function edit(int $id): void
@@ -123,7 +123,7 @@ class UserTable extends Component
         $user = User::query()->findOrFail($id);
 
         if ($user->id === Auth::id()) {
-            $this->error('You cannot delete your own account.');
+            $this->error(__('You cannot delete your own account.'));
             return;
         }
 
@@ -133,7 +133,7 @@ class UserTable extends Component
 
         $userService->delete($user);
 
-        $this->success('User deleted successfully.');
+        $this->success(__('User deleted successfully.'));
     }
 
     public function render()

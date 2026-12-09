@@ -2,7 +2,7 @@
 
 @section('content')
     <x-cms.page-header
-        title="Activity Logs"
+        title="{{ __('Activity Logs') }}"
         subtitle="View system activities and user actions."
     />
 

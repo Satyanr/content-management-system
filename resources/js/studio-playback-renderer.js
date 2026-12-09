@@ -35,8 +35,8 @@ export function mediaErrorMessage(code) {
 
 // Owns only preview DOM. No editor node, source or currentTime is reused.
 export class PlaybackRenderer {
-    constructor(container,{onError=()=>{},onBlocked=()=>{},onSeeking=()=>{},onDiagnostic=()=>{},createElement=tag=>document.createElement(tag),timeout=8000,restartOnCycle=false,nativeVideo=false}={}) {
-        Object.assign(this,{container,onError,onBlocked,onSeeking,onDiagnostic,createElement,timeout,restartOnCycle,nativeVideo});this.entries=new Map();this.seekingEntries=new Set();this.pageId=null;this.dead=false;
+    constructor(container,{onError=()=>{},onBlocked=()=>{},onSeeking=()=>{},onDiagnostic=()=>{},createElement=tag=>document.createElement(tag),timeout=8000,restartOnCycle=false,nativeVideo=false,translate=message=>message}={}) {
+        Object.assign(this,{container,onError,onBlocked,onSeeking,onDiagnostic,createElement,timeout,restartOnCycle,nativeVideo,translate});this.entries=new Map();this.seekingEntries=new Set();this.pageId=null;this.dead=false;
     }
     render(snapshot,{width,height,muted=true,volume=1,audioVersion=0}={}) {
         if(this.dead)return;
@@ -63,7 +63,7 @@ export class PlaybackRenderer {
         this.container.appendChild(box);
         const item=active.item;
         if(!item || !item.src || active.state!=='ready') {
-            box.textContent=active.state==='loading'?'Loading metadata':active.state==='empty'?'Empty Window':active.message || 'Media unavailable / Unknown duration';return entry;
+            box.textContent=this.translate(active.state==='loading'?'Loading metadata':active.state==='empty'?'Empty Window':active.message || 'Media unavailable / Unknown duration');return entry;
         }
         const node=this.createElement(item.type==='video'?'video':'img');entry.node=node;box.appendChild(node);
         const listen=(name,callback)=>{node.addEventListener(name,callback);entry.listeners.push([name,callback]);};
@@ -90,7 +90,7 @@ export class PlaybackRenderer {
         for(const [name,callback]of entry.listeners)entry.node?.removeEventListener(name,callback);
         entry.listeners=[];
         if(entry.video){entry.video.pause();entry.video.removeAttribute('src');entry.video.load();}
-        const label=this.createElement('div');label.textContent=message;Object.assign(label.style,{color:'#cbd5e1',fontSize:'12px',padding:'8px',background:'#1e293b',height:'100%'});
+        const label=this.createElement('div');label.textContent=this.translate(message);Object.assign(label.style,{color:'#cbd5e1',fontSize:'12px',padding:'8px',background:'#1e293b',height:'100%'});
         entry.box.replaceChildren(label);
     }
     align(entry,force=false) {

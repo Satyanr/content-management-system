@@ -1,16 +1,16 @@
 <div>
     <div class="mb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <x-cms.input wire:model.live="search" placeholder="Search logs..." />
+        <x-cms.input wire:model.live="search" placeholder="{{ __('Search logs...') }}" />
 
         <x-cms.select wire:model.live="module">
-            <option value="">All Modules</option>
+            <option value="">{{ __('All Modules') }}</option>
             @foreach ($modules as $item)
                 <option value="{{ $item }}">{{ $item }}</option>
             @endforeach
         </x-cms.select>
 
         <x-cms.select wire:model.live="action">
-            <option value="">All Actions</option>
+            <option value="">{{ __('All Actions') }}</option>
             @foreach ($actions as $item)
                 <option value="{{ $item }}">{{ $item }}</option>
             @endforeach
@@ -19,13 +19,13 @@
 
     <x-cms.table>
         <x-slot name="head">
-            <x-cms.table-header>Date</x-cms.table-header>
-            <x-cms.table-header>User</x-cms.table-header>
-            <x-cms.table-header>Company</x-cms.table-header>
-            <x-cms.table-header>Module</x-cms.table-header>
-            <x-cms.table-header>Action</x-cms.table-header>
-            <x-cms.table-header>Description</x-cms.table-header>
-            <x-cms.table-header>IP</x-cms.table-header>
+            <x-cms.table-header>{{ __('Date') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('User') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Company') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Module') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Action') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Description') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('IP') }}</x-cms.table-header>
         </x-slot>
 
         @forelse ($logs as $log)
@@ -74,7 +74,7 @@
         @empty
             <x-cms.table-row>
                 <x-cms.table-cell colspan="7">
-                    <x-cms.empty-state title="No activity logs found" description="Activity logs will appear here." />
+                    <x-cms.empty-state title="{{ __('No activity logs found') }}" description="{{ __('Activity logs will appear here.') }}" />
                 </x-cms.table-cell>
             </x-cms.table-row>
         @endforelse

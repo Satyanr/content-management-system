@@ -2,6 +2,8 @@ import { studioTimeline } from './studio-timeline.js';
 import { studioInteractions } from './studio-interactions.js';
 import { studioUi } from './studio-ui.js';
 // Zoom is editor state only; canvas and zone data remain in output pixels.
+import { studioText } from './studio-language.js';
+
 export function clampZoom(value) {
     return Math.min(2, Math.max(0.25, Number(value) || 0.25));
 }
@@ -65,13 +67,13 @@ export function playlistStudio() {
         },
         async selectPage(id) {
             if (this.busy || this.gesture) return;
-            if ((this.dirty || this.zoneDirty || this.mediaDirty) && !window.confirm('Ganti Page? Perubahan yang belum disimpan akan dibuang.')) return;
+            if ((this.dirty || this.zoneDirty || this.mediaDirty) && !window.confirm(studioText('Ganti Page? Perubahan yang belum disimpan akan dibuang.'))) return;
             const ok=await this.perform(async () => { await this.$wire.selectPage(id); return true; }, { refreshForm: false });
             if(ok)this.editPagePlayback(id);return ok;
         },
         async addPage() {
             if (this.busy || this.gesture) return;
-            if ((this.dirty || this.zoneDirty || this.mediaDirty) && !window.confirm('Tambah Page? Perubahan yang belum disimpan akan dibuang.')) return;
+            if ((this.dirty || this.zoneDirty || this.mediaDirty) && !window.confirm(studioText('Tambah Page? Perubahan yang belum disimpan akan dibuang.'))) return;
             return this.perform(async () => { await this.$wire.addPage(); return true; }, { refreshForm: false });
         },
     };

@@ -2,7 +2,7 @@
 
 @section('content')
     <x-cms.page-header
-        title="Companies"
+        title="{{ __('Companies') }}"
         subtitle="Manage company tenants."
     />
 

@@ -16,7 +16,7 @@ trait InteractsWithStudioWindows
         $zone = $this->windowEditor($pageId)->create($this->playlistId, $pageId);
         $this->dispatch('studio-select-window', id: $zone->id);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Window baru dibuat. Tambahkan media untuk mengisinya.');
+        session()->flash('success', __('Window baru dibuat. Tambahkan media untuk mengisinya.'));
 
         return true;
     }
@@ -25,7 +25,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->transform($this->playlistId, $pageId, $zoneId, $itemId, $transform);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Ukuran dan posisi isi media disimpan.');
+        session()->flash('success', __('Ukuran dan posisi isi media disimpan.'));
 
         return true;
     }
@@ -44,7 +44,7 @@ trait InteractsWithStudioWindows
         $zone = $this->windowEditor($pageId)->drop($this->playlistId, $pageId, $mediaId, $box, $token);
         $this->dispatch('studio-select-window', id: $zone->id);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Media placed in a new Window.');
+        session()->flash('success', __('Media placed in a new Window.'));
 
         return true;
     }
@@ -53,7 +53,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->update($this->playlistId, $pageId, $zoneId, $data);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Window saved.');
+        session()->flash('success', __('Window saved.'));
 
         return true;
     }
@@ -62,7 +62,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->delete($this->playlistId, $pageId, $zoneId);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Window deleted. Media files were retained.');
+        session()->flash('success', __('Window deleted. Media files were retained.'));
 
         return true;
     }
@@ -71,7 +71,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->addItem($this->playlistId, $pageId, $zoneId, $mediaId, $token);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Media added to Window.');
+        session()->flash('success', __('Media added to Window.'));
 
         return true;
     }
@@ -88,7 +88,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->updateItemDuration($this->playlistId, $pageId, $zoneId, $itemId, $seconds);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Item duration saved.');
+        session()->flash('success', __('Item duration saved.'));
 
         return true;
     }
@@ -107,7 +107,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->removeItem($this->playlistId, $pageId, $zoneId, $itemId);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Item removed. Source file retained.');
+        session()->flash('success', __('Item removed. Source file retained.'));
 
         return true;
     }
@@ -116,7 +116,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->reorder($this->playlistId, $pageId, $zoneId, $ids);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Media order saved.');
+        session()->flash('success', __('Media order saved.'));
 
         return true;
     }
@@ -125,7 +125,7 @@ trait InteractsWithStudioWindows
     {
         $this->windowEditor($pageId)->layer($this->playlistId, $pageId, $zoneId, $direction);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Layer saved.');
+        session()->flash('success', __('Layer saved.'));
 
         return true;
     }
@@ -134,7 +134,7 @@ trait InteractsWithStudioWindows
     {
         $outside = $playlist->pages()->whereHas('zones', fn ($q) => $q->whereRaw('x + width > ?', [$width])->orWhereRaw('y + height > ?', [$height]))->exists();
         if ($outside && ! $confirmed) {
-            throw ValidationException::withMessages(['canvasBounds' => 'Shrinking this canvas leaves Windows outside its bounds. Confirm the warning to keep their original geometry.']);
+            throw ValidationException::withMessages(['canvasBounds' => __('Shrinking this canvas leaves Windows outside its bounds. Confirm the warning to keep their original geometry.')]);
         }
     }
 
@@ -155,7 +155,7 @@ trait InteractsWithStudioWindows
         $this->canvasHeight = (int) $valid['height'];
         $this->dispatch('studio-canvas-resized', width: $this->canvasWidth, height: $this->canvasHeight);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Canvas resized. Existing Window geometry was preserved.');
+        session()->flash('success', __('Canvas resized. Existing Window geometry was preserved.'));
 
         return true;
     }

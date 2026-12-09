@@ -114,7 +114,7 @@ class CompanyTable extends Component
         $this->closeModal();
         $this->resetForm();
 
-        $this->success($message);
+        $this->success(__($message));
     }
 
     public function delete(int $id, CompanyService $companyService): void
@@ -124,18 +124,18 @@ class CompanyTable extends Component
         $company = Company::query()->findOrFail($id);
 
         if ($company->users()->exists()) {
-            $this->error('Company cannot be deleted because it has users.');
+            $this->error(__('Company cannot be deleted because it has users.'));
             return;
         }
 
         if ($company->schedules()->exists()) {
-            $this->error('Company cannot be deleted because it has schedules. Delete its schedules first.');
+            $this->error(__('Company cannot be deleted because it has schedules. Delete its schedules first.'));
             return;
         }
 
         $companyService->delete($company);
 
-        $this->success('Company deleted successfully.');
+        $this->success(__('Company deleted successfully.'));
     }
 
     public function render()

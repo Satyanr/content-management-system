@@ -83,7 +83,7 @@ class RoleTable extends Component
         $this->closeModal();
         $this->resetForm();
 
-        session()->flash('success', $message);
+        session()->flash('success', __($message));
     }
 
     public function delete(int $id, RoleService $roleService): void
@@ -93,13 +93,13 @@ class RoleTable extends Component
         $role = Role::query()->findOrFail($id);
 
         if ($role->name === 'super-admin') {
-            session()->flash('error', 'Super admin role cannot be deleted.');
+            session()->flash('error', __('Super admin role cannot be deleted.'));
             return;
         }
 
         $roleService->delete($role);
 
-        session()->flash('success', 'Role deleted successfully.');
+        session()->flash('success', __('Role deleted successfully.'));
     }
 
     public function render()

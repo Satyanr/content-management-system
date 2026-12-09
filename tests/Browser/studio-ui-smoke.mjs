@@ -19,7 +19,7 @@ try{
     const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.log(JSON.stringify({browserError:e.message}));});
     page.on('dialog',dialog=>dialog.accept());
-    await page.goto(base+'/login');await page.locator('input[type=email]').fill(fixture.email);await page.locator('input[type=password]').fill(fixture.password);await page.getByRole('button',{name:/log in/i}).click();await page.waitForURL('**/admin/dashboard');
+    await page.goto(base+'/login');await page.locator('input[type=email]').fill(fixture.email);await page.locator('input[type=password]').fill(fixture.password);await page.getByRole('button',{name:'Masuk',exact:true}).click();await page.waitForURL('**/admin/dashboard');
     const guide=page.getByRole('dialog',{name:'Dari media ke layar, selangkah demi selangkah'});
     await page.waitForTimeout(800);console.log(JSON.stringify({pageTitle:await page.title(),guides:await page.locator('[x-data="cmsGuide"]').count(),modals:await page.locator('[role="dialog"]').count()}));
     try{await guide.waitFor({state:'visible',timeout:5000});}catch(error){console.log(JSON.stringify(await page.locator('[x-data="cmsGuide"]').evaluate(el=>({open:window.Alpine?.$data(el)?.open,user:el.dataset.userId,inert:el.inert,childDisplay:getComputedStyle(el.firstElementChild).display,session:sessionStorage.getItem(`cms.guide.v1.user.${el.dataset.userId}`),local:localStorage.getItem(`cms.guide.v1.user.${el.dataset.userId}`)}))));throw error;}
@@ -37,7 +37,7 @@ try{
     const inspector = page.getByRole('complementary', {name:'Inspektor Window dan Media'});
     const canvasSettings = page.getByRole('dialog', {name:'Pengaturan Kanvas'});
     await page.getByRole('button', {name:'Pengaturan Kanvas',exact:true}).click();
-    await canvasSettings.getByRole('spinbutton', {name:'Width (px)'}).waitFor();
+    await canvasSettings.getByRole('spinbutton', {name:'Lebar (px)'}).waitFor();
     await page.keyboard.press('Escape');
     await canvasSettings.waitFor({state:'hidden'});
     await inspector.getByRole('button',{name:'Media',exact:true}).click();
@@ -65,7 +65,7 @@ try{
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+45,box.y+box.height/2+25,{steps:5});await page.mouse.up();await ready();
     const resized=await state();if(resized.zones[resizeId].width===resizeBefore.zones[resizeId].width)throw Error('Mouse resize did not persist');
     for(const id of Object.keys(resizeBefore.zones).filter(id=>Number(id)!==resizeId))for(const field of ['x','y','width','height'])if(resized.zones[id][field]!==resizeBefore.zones[id][field])throw Error('Resize changed another Window');
-    await page.getByRole('button',{name:'Timeline + Buka'}).click();await page.reload();await ready();if(!(await state()).timeline)throw Error('Panel preference did not persist');
+    await page.getByRole('button',{name:'Linimasa + Buka'}).click();await page.reload();await ready();if(!(await state()).timeline)throw Error('Panel preference did not persist');
     await page.getByRole('button',{name:'? Bantuan',exact:true}).click();await guide.waitFor({state:'visible'});if(!await guide.getByRole('checkbox').isChecked())throw Error('Persistent per-account preference failed');await guide.getByRole('button',{name:'Mulai Menggunakan'}).click();
     await page.setViewportSize({width:390,height:844});
     const mobilePanels = page.getByRole('navigation', { name: 'Panel Studio' });
@@ -78,7 +78,7 @@ try{
     await pageSettings.getByRole('button', {name:'Simpan Pengaturan'}).click();
     await pageSettings.waitFor({state:'hidden'});
     await mobilePanels.getByRole('button', { name: 'Kanvas' }).click();
-    await page.getByRole('main', { name: 'Canvas workspace' }).waitFor();
+    await page.getByRole('main', { name: 'Area kerja kanvas' }).waitFor();
     await page.getByRole('heading', {name:'Opening Page', exact:true}).waitFor();
     if (await page.getByRole('heading', { name: 'Pustaka Media' }).isVisible()) throw Error('Mobile library covers the canvas');
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Mobile Studio has horizontal page overflow');

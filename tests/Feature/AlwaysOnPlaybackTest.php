@@ -195,7 +195,7 @@ test('checkpoint 5 report and XLSX share scope filters precise milliseconds and 
     DB::table('playback_events')->insert($row);
     $this->user->givePermissionTo(['playback.view', 'playback.export']);
     $filters = ['from' => now()->subDay()->toDateString(), 'to' => now()->addDay()->toDateString(), 'timezone' => 'UTC'];
-    $this->get(route('admin.proof-of-play.index', $filters))->assertOk()->assertSee('Completed Plays')->assertDontSee('SECRET OTHER')->assertViewHas('summary', fn ($v) => (int) $v->completed === 1 && (int) $v->played_ms === 1000);
+    $this->get(route('admin.proof-of-play.index', $filters))->assertOk()->assertSee('Pemutaran Selesai')->assertDontSee('SECRET OTHER')->assertViewHas('summary', fn ($v) => (int) $v->completed === 1 && (int) $v->played_ms === 1000);
     DB::table('playback_events')->where('company_id', $this->company->id)->update(['names' => json_encode(['device' => '=HYPERLINK("https://example.test")', 'playlist' => 'Playlist', 'page' => 'Page', 'zone' => 'Window', 'media' => '+SUM(1,2)'])]);
     $template = (array) DB::table('playback_events')->where('company_id', $this->company->id)->first();
     unset($template['id']);

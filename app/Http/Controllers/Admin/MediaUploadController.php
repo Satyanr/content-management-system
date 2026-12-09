@@ -25,7 +25,7 @@ class MediaUploadController extends Controller
 
         if (! $companyId) {
             return response()->json([
-                'message' => 'Please select a workspace before uploading media.',
+                'message' => __('Please select a workspace before uploading media.'),
             ], 422);
         }
 
@@ -55,7 +55,7 @@ class MediaUploadController extends Controller
 
             if (! $folder) {
                 return response()->json([
-                    'message' => 'Selected media folder is invalid.',
+                    'message' => __('Selected media folder is invalid.'),
                 ], 422);
             }
         }
@@ -86,7 +86,7 @@ class MediaUploadController extends Controller
                 $usedBytes = (int) $company->mediaAssets()->sum('size');
 
                 if ($totalSize > max(0, $company->storage_limit_bytes - $usedBytes)) {
-                    $message = 'Kuota penyimpanan perusahaan tidak cukup untuk seluruh unggahan. Kosongkan penyimpanan atau hubungi super-admin.';
+                    $message = __('Kuota penyimpanan perusahaan tidak cukup untuk seluruh unggahan. Kosongkan penyimpanan atau hubungi super-admin.');
 
                     throw new HttpResponseException(response()->json([
                         'message' => $message,
@@ -143,7 +143,7 @@ class MediaUploadController extends Controller
         }
 
         return response()->json([
-            'message' => 'Media uploaded successfully.',
+            'message' => __('Media uploaded successfully.'),
             'uploaded' => $uploaded,
         ]);
     }

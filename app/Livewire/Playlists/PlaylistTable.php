@@ -115,7 +115,7 @@ class PlaylistTable extends Component
             Playlist::query()->forCompany($companyId)
                 ->findOrFail($this->playlistId)
                 ->update($data);
-            $message = 'Playlist updated successfully.';
+            $message = __('Playlist updated successfully.');
         } else {
             DB::transaction(function () use ($companyId, $data): void {
                 $playlist = Playlist::create($data + [
@@ -130,7 +130,7 @@ class PlaylistTable extends Component
                     'background_color' => $data['background_color'],
                 ]);
             });
-            $message = 'Playlist created successfully.';
+            $message = __('Playlist created successfully.');
         }
 
         $this->closeModal();
@@ -144,7 +144,7 @@ class PlaylistTable extends Component
 
         $playlist = Playlist::query()->forCompany($companyId)->findOrFail($id);
         if ($playlist->schedules()->exists()) {
-            session()->flash('error', 'Playlist is used by a Schedule. Delete its schedules before deleting this Playlist.');
+            session()->flash('error', __('Playlist is used by a Schedule. Delete its schedules before deleting this Playlist.'));
 
             return;
         }
@@ -154,12 +154,12 @@ class PlaylistTable extends Component
             if ((string) $e->getCode() !== '23000') {
                 throw $e;
             }
-            session()->flash('error', 'Playlist is referenced by a Schedule and cannot be deleted.');
+            session()->flash('error', __('Playlist is referenced by a Schedule and cannot be deleted.'));
 
             return;
         }
         $this->resetPage();
-        session()->flash('success', 'Playlist deleted successfully.');
+        session()->flash('success', __('Playlist deleted successfully.'));
     }
 
     public function closeModal(): void

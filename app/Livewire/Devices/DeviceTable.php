@@ -132,7 +132,7 @@ class DeviceTable extends Component
             return false;
         }
         $this->closeModal();
-        session()->flash('success', 'Device saved. New Devices stay Pending until activation.');
+        session()->flash('success', __('Device saved. New Devices stay Pending until activation.'));
 
         return true;
     }
@@ -155,7 +155,7 @@ class DeviceTable extends Component
         });
         $this->resetPage();
         $this->dispatch('device-secret-clear');
-        session()->flash('success', 'Device deleted and its credentials invalidated.');
+        session()->flash('success', __('Device deleted and its credentials invalidated.'));
     }
 
     public function generateCode(int $id): void
@@ -186,7 +186,7 @@ class DeviceTable extends Component
         Gate::authorize('devices.activate');
         app(DeviceLifecycle::class)->cancel($this->company(), $id);
         $this->dispatch('device-secret-clear');
-        session()->flash('success', 'Pending pairing codes cancelled.');
+        session()->flash('success', __('Pending pairing codes cancelled.'));
     }
 
     public function revoke(int $id): void
@@ -194,7 +194,7 @@ class DeviceTable extends Component
         Gate::authorize('devices.revoke');
         app(DeviceLifecycle::class)->revoke($this->company(), $id);
         $this->dispatch('device-secret-clear');
-        session()->flash('success', 'All credentials revoked. Re-pair to issue a new credential.');
+        session()->flash('success', __('All credentials revoked. Re-pair to issue a new credential.'));
     }
 
     public function disable(int $id): void
@@ -203,14 +203,14 @@ class DeviceTable extends Component
         Gate::authorize('devices.revoke');
         app(DeviceLifecycle::class)->disable($this->company(), $id, true);
         $this->dispatch('device-secret-clear');
-        session()->flash('success', 'Device disabled; credentials and pairing codes invalidated.');
+        session()->flash('success', __('Device disabled; credentials and pairing codes invalidated.'));
     }
 
     public function enable(int $id): void
     {
         Gate::authorize('devices.edit');
         app(DeviceLifecycle::class)->disable($this->company(), $id, false);
-        session()->flash('success', 'Device enabled as Pending. Generate a new activation code.');
+        session()->flash('success', __('Device enabled as Pending. Generate a new activation code.'));
     }
 
     public function createGroup(): void
@@ -260,7 +260,7 @@ class DeviceTable extends Component
             app(ActivityLogService::class)->log(action: $this->groupId ? 'group.updated' : 'group.created', module: 'devices', subject: $group, companyId: $company);
         });
         $this->closeGroup();
-        session()->flash('success', 'Device Group saved.');
+        session()->flash('success', __('Device Group saved.'));
     }
 
     public function deleteGroup(int $id): void
@@ -272,7 +272,7 @@ class DeviceTable extends Component
             app(ActivityLogService::class)->log(action: 'group.deleted', module: 'devices', subject: $group, companyId: $company);
             $group->deleteOrFail();
         });
-        session()->flash('success', 'Group deleted. Devices are retained.');
+        session()->flash('success', __('Group deleted. Devices are retained.'));
     }
 
     public function addToGroup(int $id): void
@@ -282,14 +282,14 @@ class DeviceTable extends Component
         $value = $this->groupMembers[$id] ?? null;
         validator(['device' => $value], ['device' => ['required', 'integer']])->validate();
         app(DeviceManager::class)->membership($company, (int) $value, $id, true);
-        session()->flash('success', 'Device added to Group.');
+        session()->flash('success', __('Device added to Group.'));
     }
 
     public function removeFromGroup(int $groupId, int $deviceId): void
     {
         Gate::authorize('devices.edit');
         app(DeviceManager::class)->membership($this->company(), $deviceId, $groupId, false);
-        session()->flash('success', 'Device removed from Group.');
+        session()->flash('success', __('Device removed from Group.'));
     }
 
     public function render()

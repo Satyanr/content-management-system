@@ -12,7 +12,7 @@
         foreach ($items as $item) { if ($item['active']) return $findActive($item['children']) ?? $item['label']; }
         return null;
     };
-    $currentPage = $findActive(array_merge(...array_values($navGroups))) ?? (request()->routeIs('admin.profile') ? 'Profil saya' : 'CMS');
+    $currentPage = $findActive(array_merge(...array_values($navGroups))) ?? (request()->routeIs('admin.profile') ? __('Profil saya') : 'CMS');
 @endphp
 
 <!DOCTYPE html>

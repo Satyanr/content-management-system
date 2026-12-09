@@ -20,13 +20,13 @@
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div class="flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-800" aria-live="polite">
             <x-studio-icon name="device" class="h-4 w-4 text-violet-600" />
-            {{ $devices->isEmpty() ? 'Belum ada Player yang ditugaskan' : $ready.' / '.$devices->count().' Player siap' }}
+            {{ $devices->isEmpty() ? __('Belum ada Player yang ditugaskan') : __(':ready / :total Player siap', ['ready' => $ready, 'total' => $devices->count()]) }}
         </div>
         @if ($devices->isNotEmpty())
             <div class="min-w-[10rem] flex-1">
                 <x-cms.player-download-progress :status="$summary" />
             </div>
         @endif
-        <a href="{{ route('admin.playlists.assignment', $playlistId) }}" class="ml-auto text-xs font-semibold text-violet-700 hover:underline">Kelola Player</a>
+        <a href="{{ route('admin.playlists.assignment', $playlistId) }}" class="ml-auto text-xs font-semibold text-violet-700 hover:underline">{{ __('Kelola Player') }}</a>
     </div>
 </div>

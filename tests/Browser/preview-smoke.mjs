@@ -38,7 +38,7 @@ try {
     page.on('pageerror', error => errors.push(error.message.slice(0, 250)));
     page.on('response', response => { if (response.url().includes('/stream')) responses.push({ status: response.status(), type: response.headers()['content-type'], range: response.headers()['content-range'] ?? null }); });
     await page.goto(base + '/login'); await page.locator('input[type=email]').fill(fixture.email); await page.locator('input[type=password]').fill(fixture.password);
-    await page.getByRole('button', { name: /log in/i }).click(); await page.waitForURL('**/admin/dashboard');
+    await page.getByRole('button', { name: 'Masuk', exact: true }).click(); await page.waitForURL('**/admin/dashboard');
     await page.goto(base + '/admin/playlists/' + fixture.playlist + '/studio');
     await page.getByTitle(/Open Playback Preview|Buka Pratinjau Playback/).click();
     const dialog = page.getByRole('dialog', { name: /^(Playback Preview|Pratinjau Playback)$/ });

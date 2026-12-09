@@ -38,7 +38,7 @@ class ScheduleManager
         ])->validate();
         $playlist = Playlist::query()->forCompany($companyId)->where('is_active', true)->find($valid['playlist_id']);
         if (! $playlist) {
-            throw ValidationException::withMessages(['playlist_id' => 'Choose an active Playlist in the current company.']);
+            throw ValidationException::withMessages(['playlist_id' => __('Choose an active Playlist in the current company.')]);
         }
         $switch = validator($input + ['playback_mode' => 'persistent', 'target_type' => 'all', 'target_ids' => []], [
             'playback_mode' => 'required|in:legacy,persistent,temporary', 'target_type' => 'required|in:all,device,group',
@@ -47,7 +47,7 @@ class ScheduleManager
         if ($switch['target_type'] !== 'all') {
             $model = $switch['target_type'] === 'device' ? Device::class : DeviceGroup::class;
             if (! $switch['target_ids'] || $model::where('company_id', $companyId)->whereIn('id', $switch['target_ids'])->count() !== count($switch['target_ids'])) {
-                throw ValidationException::withMessages(['target_ids' => 'Pilih target dari perusahaan aktif.']);
+                throw ValidationException::withMessages(['target_ids' => __('Pilih target dari perusahaan aktif.')]);
             }
         } else {
             $switch['target_ids'] = [];
@@ -57,7 +57,7 @@ class ScheduleManager
         $data += ['company_id' => $companyId, 'starts_at_utc' => null, 'ends_at_utc' => null, 'start_date' => null, 'end_date' => null, 'start_time' => null, 'end_time' => null, 'weekdays' => null];
         if ($weekly) {
             if ($valid['start_time'] === $valid['end_time']) {
-                throw ValidationException::withMessages(['end_time' => 'Start and end time must differ. An earlier end time means overnight.']);
+                throw ValidationException::withMessages(['end_time' => __('Start and end time must differ. An earlier end time means overnight.')]);
             }
             $data['start_date'] = $valid['start_date'];
             $data['end_date'] = ($valid['end_date'] ?? null) ?: null;
@@ -72,12 +72,12 @@ class ScheduleManager
                 [$date, $time] = explode('T', $valid[$field]);
                 $instant = $clock->wall($date, $time, $valid['timezone'], $field === 'once_end');
                 if (! $instant || $date < '1000-01-01' || $date >= '9999-12-30') {
-                    throw ValidationException::withMessages([$field => 'This local time does not exist in the selected timezone or is outside the supported calendar range.']);
+                    throw ValidationException::withMessages([$field => __('This local time does not exist in the selected timezone or is outside the supported calendar range.')]);
                 }
                 $data[$field === 'once_start' ? 'starts_at_utc' : 'ends_at_utc'] = $instant->format('Y-m-d H:i:s');
             }
             if ($data['ends_at_utc'] <= $data['starts_at_utc']) {
-                throw ValidationException::withMessages(['once_end' => 'End must be after start.']);
+                throw ValidationException::withMessages(['once_end' => __('End must be after start.')]);
             }
         }
 

@@ -61,7 +61,7 @@ class PlaylistWindowEditor
             'height' => ['required', 'integer', 'between:1,16384'],
         ])->validate();
         if ($playlist->canvas_width < $valid['x'] + $valid['width'] || $playlist->canvas_height < $valid['y'] + $valid['height']) {
-            throw ValidationException::withMessages(['geometry' => 'Window must fit inside the saved canvas.']);
+            throw ValidationException::withMessages(['geometry' => __('Window must fit inside the saved canvas.')]);
         }
 
         return array_map('intval', $valid);
@@ -115,14 +115,14 @@ class PlaylistWindowEditor
             $geometryChanged = collect($box)->contains(fn ($value, $key) => (int) $value !== (int) $zone->$key);
             if ($geometryChanged) {
                 if ($zone->is_locked) {
-                    throw ValidationException::withMessages(['geometry' => 'Unlock the Window before changing its position or size.']);
+                    throw ValidationException::withMessages(['geometry' => __('Unlock the Window before changing its position or size.')]);
                 }
                 $this->geometry($box, $playlist);
                 $keep = $valid['keep_aspect_ratio'] ?? $zone->keep_aspect_ratio;
                 if ($keep && ($box['width'] != $zone->width || $box['height'] != $zone->height)) {
                     $ratio = $zone->width / $zone->height;
                     if (abs($box['width'] - $box['height'] * $ratio) > max(1.01, $ratio)) {
-                        throw ValidationException::withMessages(['geometry' => 'Resize must preserve the Window aspect ratio.']);
+                        throw ValidationException::withMessages(['geometry' => __('Resize must preserve the Window aspect ratio.')]);
                     }
                 }
             }
@@ -192,7 +192,7 @@ class PlaylistWindowEditor
             $expected = $zone->items()->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
             $given = collect($ids)->map(fn ($id) => (int) $id)->sort()->values()->all();
             if ($given !== $expected) {
-                throw ValidationException::withMessages(['items' => 'Supply every item from this Window exactly once.']);
+                throw ValidationException::withMessages(['items' => __('Supply every item from this Window exactly once.')]);
             }
             foreach ($ids as $order => $id) {
                 $zone->items()->whereKey($id)->update(['sort_order' => $order + 1]);

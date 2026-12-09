@@ -1,10 +1,10 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-4">
-        <x-cms.input wire:model.live="search" placeholder="Search companies..." class="w-full md:w-80" />
+        <x-cms.input wire:model.live="search" placeholder="{{ __('Search companies...') }}" class="w-full md:w-80" />
 
         @can('companies.create')
             <x-cms.button wire:click="openModal">
-                Add Company
+                {{ __('Add Company') }}
             </x-cms.button>
         @endcan
     </div>
@@ -14,15 +14,15 @@
     <x-cms.table>
         <x-slot name="head">
             <tr>
-                <x-cms.table-header>Name</x-cms.table-header>
-                <x-cms.table-header>Code</x-cms.table-header>
-                <x-cms.table-header>Email</x-cms.table-header>
-                <x-cms.table-header>Phone</x-cms.table-header>
-                <x-cms.table-header>Status</x-cms.table-header>
+                <x-cms.table-header>{{ __('Name') }}</x-cms.table-header>
+                <x-cms.table-header>{{ __('Code') }}</x-cms.table-header>
+                <x-cms.table-header>{{ __('Email') }}</x-cms.table-header>
+                <x-cms.table-header>{{ __('Phone') }}</x-cms.table-header>
+                <x-cms.table-header>{{ __('Status') }}</x-cms.table-header>
                 @if ($canManageStorage)
-                    <x-cms.table-header>Penyimpanan</x-cms.table-header>
+                    <x-cms.table-header>{{ __('Penyimpanan') }}</x-cms.table-header>
                 @endif
-                <x-cms.table-header align="right">Action</x-cms.table-header>
+                <x-cms.table-header align="right">{{ __('Action') }}</x-cms.table-header>
             </tr>
         </x-slot>
 
@@ -34,9 +34,9 @@
                 <x-cms.table-cell>{{ $company->phone ?? '-' }}</x-cms.table-cell>
                 <x-cms.table-cell>
                     @if ($company->is_active)
-                        <x-cms.badge color="green">Active</x-cms.badge>
+                        <x-cms.badge color="green">{{ __('Active') }}</x-cms.badge>
                     @else
-                        <x-cms.badge color="red">Inactive</x-cms.badge>
+                        <x-cms.badge color="red">{{ __('Inactive') }}</x-cms.badge>
                     @endif
                 </x-cms.table-cell>
                 @if ($canManageStorage)
@@ -47,14 +47,14 @@
                 <x-cms.table-cell align="right" class="space-x-2">
                     @can('companies.edit')
                         <x-cms.action-link wire:click="edit({{ $company->id }})">
-                            Edit
+                            {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
                     @can('companies.delete')
                         <x-cms.action-link color="red" wire:click="delete({{ $company->id }})"
-                            wire:confirm="Are you sure you want to delete this company?">
-                            Delete
+                            wire:confirm="{{ __('Are you sure you want to delete this company?') }}">
+                            {{ __('Delete') }}
                         </x-cms.action-link>
                     @endcan
                 </x-cms.table-cell>
@@ -77,37 +77,37 @@
 
         <form wire:submit.prevent="save">
             <div class="p-4 space-y-4">
-                <x-cms.input label="Company Name" name="name" wire:model="name" />
+                <x-cms.input label="{{ __('Company Name') }}" name="name" wire:model="name" />
 
-                <x-cms.input label="Company Code" name="code" wire:model="code" placeholder="Example: COMPANY_A" />
+                <x-cms.input label="{{ __('Company Code') }}" name="code" wire:model="code" placeholder="{{ __('Example: COMPANY_A') }}" />
 
-                <x-cms.input label="Email" name="email" type="email" wire:model="email" />
+                <x-cms.input label="{{ __('Email') }}" name="email" type="email" wire:model="email" />
 
-                <x-cms.input label="Phone" name="phone" wire:model="phone" />
+                <x-cms.input label="{{ __('Phone') }}" name="phone" wire:model="phone" />
 
                 @if ($canManageStorage)
                     <div>
                         <label for="company-storage-limit" class="mb-2 block text-sm font-medium text-gray-900">
-                            Batas penyimpanan (GB)
+                            {{ __('Batas penyimpanan (GB)') }}
                         </label>
                         <x-cms.input id="company-storage-limit" name="storageLimitGb" type="number" wire:model="storageLimitGb"
                             min="1" step="1" required aria-describedby="company-storage-limit-help" />
                         <p id="company-storage-limit-help" class="mt-1 text-xs text-slate-600">
-                            Jika pemakaian sudah mencapai batas, unggahan baru diblokir dan media lama tetap tersimpan.
+                            {{ __('Jika pemakaian sudah mencapai batas, unggahan baru diblokir dan media lama tetap tersimpan.') }}
                         </p>
                     </div>
                 @endif
 
-                <x-cms.checkbox label="Active" name="is_active" wire:model="is_active" />
+                <x-cms.checkbox label="{{ __('Active') }}" name="is_active" wire:model="is_active" />
             </div>
 
             <div class="flex justify-end gap-2 p-4 border-t">
                 <x-cms.button color="secondary" wire:click="closeModal">
-                    Cancel
+                    {{ __('Cancel') }}
                 </x-cms.button>
 
                 <x-cms.button type="submit">
-                    Save
+                    {{ __('Save') }}
                 </x-cms.button>
             </div>
         </form>

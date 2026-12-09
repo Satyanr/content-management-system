@@ -14,6 +14,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
+    app()->setLocale('id');
     $this->company = Company::create(['name' => 'Storage A', 'code' => 'STORAGE-A', 'is_active' => true]);
     $this->otherCompany = Company::create(['name' => 'Storage B', 'code' => 'STORAGE-B', 'is_active' => true]);
     $this->user = User::factory()->create(['company_id' => $this->company->id]);

@@ -13,6 +13,7 @@
     <body class="font-sans antialiased">
         <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
             <livewire:layout.navigation />
+            <div class="mx-auto flex max-w-7xl justify-end px-4 pt-3"><x-website-language /></div>
 
             <!-- Page Heading -->
             @if (isset($header))

@@ -77,13 +77,13 @@ class SidebarMenuService
 
     private function present(Menu $menu): array
     {
-        $labels = ['Dashboard' => 'Dashboard', 'Content Library' => 'Konten', 'Playlist' => 'Playlist', 'Scheduler' => 'Jadwal Tayang', 'Devices' => 'Perangkat', 'Users' => 'Pengguna', 'Companies' => 'Perusahaan', 'Roles' => 'Hak Akses / Peran', 'Permissions' => 'Hak Akses / Izin', 'Menu Management' => 'Manajemen Menu', 'Settings' => 'Pengaturan', 'Activity Logs' => 'Log Aktivitas', 'Login History' => 'Riwayat Login'];
+        $labels = ['Dashboard', 'Content Library', 'Playlist', 'Scheduler', 'Devices', 'Users', 'Companies', 'Roles', 'Permissions', 'Menu Management', 'Settings', 'Activity Logs', 'Login History', 'Proof of Play'];
         $icons = ['dashboard' => 'dashboard', 'image' => 'image', 'media' => 'image', 'playlist' => 'video', 'calendar' => 'calendar', 'device' => 'monitor', 'users' => 'users', 'building' => 'building', 'shield' => 'shield', 'key' => 'shield', 'menu' => 'menu', 'settings' => 'settings', 'activity' => 'activity', 'history' => 'clock'];
         $children = $menu->children->map(fn ($child) => $this->present($child))->all();
         $prefix = $menu->route ? preg_replace('/\.index$/', '', $menu->route) : null;
         $active = $prefix && (request()->routeIs($menu->route) || request()->routeIs($prefix.'.*'));
 
-        return ['id' => $menu->id, 'label' => $labels[$menu->title] ?? $menu->title, 'icon' => $icons[$menu->icon] ?? 'page',
+        return ['id' => $menu->id, 'label' => in_array($menu->title, $labels, true) ? __($menu->title) : $menu->title, 'icon' => $icons[$menu->icon] ?? 'page',
             'href' => $this->hasLink($menu) ? route($menu->route) : null,
             'active' => $active || collect($children)->contains('active', true), 'children' => $children];
     }

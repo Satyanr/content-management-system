@@ -61,7 +61,7 @@ class SettingForm extends Component
 
         $settingService->set(key: 'maintenance_mode', value: $this->maintenance_mode ? '1' : '0', companyId: null, group: 'system', type: 'boolean', isPublic: false);
 
-        $this->success('Settings updated successfully.');
+        $this->success(__('Settings updated successfully.'));
     }
 
     public function render()

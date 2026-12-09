@@ -3,6 +3,7 @@
 use App\Models\ActivityLog;
 use App\Models\Company;
 use App\Models\MediaAsset;
+use App\Models\MediaFolder;
 use App\Models\Playlist;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
@@ -52,6 +53,10 @@ $password = bin2hex(random_bytes(16));
 $user = new User;
 $user->forceFill(['name' => 'Preview browser fixture', 'email' => $tag.'@preview.test', 'password' => Hash::make($password), 'company_id' => $company->id, 'email_verified_at' => now()])->save();
 $user->givePermissionTo(['dashboard.view', 'playlists.view', 'playlists.edit', 'media.view']);
+if ($input['contentMenu'] ?? false) {
+    $user->givePermissionTo(['media.create', 'media.edit', 'media.delete']);
+    MediaFolder::create(['company_id' => $company->id, 'name' => 'Test Folder', 'is_active' => true]);
+}
 $path = 'testing/preview-hotfix/'.$tag.'/valid.mp4';
 Storage::disk('local')->put($path, $bytes);
 $asset = MediaAsset::create(['company_id' => $company->id, 'title' => 'H264 browser fixture', 'type' => 'video', 'mime_type' => 'video/mp4', 'file_name' => 'valid.mp4', 'original_name' => 'valid.mp4', 'disk' => 'local', 'path' => $path, 'size' => strlen($bytes), 'is_active' => true]);

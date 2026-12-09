@@ -1,5 +1,6 @@
 import { browserStorage } from './cms-guide.js';
 import { mediaTransformStyle, initialBox, requestToken } from './studio-geometry.js';
+import { studioText } from './studio-language.js';
 export function studioPreferences(userId, storage) {
     const key=`cms.studio.ui.v1.user.${userId}`;
     return { load(){try{const value=JSON.parse(storage?.getItem(key)||'{}');return value && typeof value==='object' && !Array.isArray(value)?value:{};}catch{return {};}}, save(value){try{storage?.setItem(key,JSON.stringify(value));}catch{}} };
@@ -21,7 +22,7 @@ export function studioUi() {
         },
         selectMedia(id){
             if(!this.zones[this.selectedZoneId]?.items.some(item=>item.id===Number(id)))return;
-            if(this.mediaDirty && id!==this.selectedMediaId && !window.confirm('Buang perubahan isi media yang belum disimpan?'))return;
+            if(this.mediaDirty && id!==this.selectedMediaId && !window.confirm(studioText('Buang perubahan isi media yang belum disimpan?')))return;
             this.selectedMediaId=Number(id);this.mediaDirty=false;this.syncMediaSelection();
         },
         editorItem(id){const items=this.zones[id]?.items ?? [];return items.find(item=>id===this.selectedZoneId && item.id===this.selectedMediaId) ?? items[0];},

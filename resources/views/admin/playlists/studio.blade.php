@@ -8,6 +8,7 @@
     @livewireStyles
 </head>
 <body class="bg-violet-50 font-sans antialiased">
+    <script id="studio-messages" type="application/json">@json(trans('studio.messages'))</script>
     @livewire('playlists.playlist-studio', ['playlistId' => $playlist->id])
     <x-cms.welcome-guide />
     @livewireScriptConfig

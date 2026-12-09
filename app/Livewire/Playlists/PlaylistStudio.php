@@ -100,7 +100,7 @@ class PlaylistStudio extends Component
         });
         $this->dispatch('studio-saved', width: (int) $data['canvasWidth'], height: (int) $data['canvasHeight']);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Playlist and page properties saved.');
+        session()->flash('success', __('Playlist and page properties saved.'));
 
         return true;
     }
@@ -119,7 +119,7 @@ class PlaylistStudio extends Component
         });
         $this->selectPage($id);
         $this->dispatch('studio-playback-invalidated');
-        session()->flash('success', 'Page added.');
+        session()->flash('success', __('Page added.'));
     }
 
     public function deletePage(int $id): void
@@ -130,7 +130,7 @@ class PlaylistStudio extends Component
             $playlist = $this->playlist(true);
             $page = $playlist->pages()->findOrFail($id);
             if ($playlist->pages()->count() <= 1) {
-                $this->addError('pages', 'A playlist must keep at least one page.');
+                $this->addError('pages', __('A playlist must keep at least one page.'));
 
                 return false;
             }
@@ -143,7 +143,7 @@ class PlaylistStudio extends Component
                 $this->selectPage($this->playlist()->pages()->firstOrFail()->id);
             }
             $this->dispatch('studio-playback-invalidated');
-            session()->flash('success', 'Page deleted.');
+            session()->flash('success', __('Page deleted.'));
         }
     }
 

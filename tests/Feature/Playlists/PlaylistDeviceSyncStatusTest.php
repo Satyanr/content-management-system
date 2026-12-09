@@ -14,6 +14,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
+    app()->setLocale('id');
     foreach (['dashboard.view', 'playlists.view', 'playlists.edit', 'devices.view'] as $name) {
         Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
     }

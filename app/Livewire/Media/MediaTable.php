@@ -134,7 +134,7 @@ class MediaTable extends Component
         $duplicate = MediaFolder::query()->forCompany($companyId)->where('parent_id', $folder->parent_id)->where('name', $this->renameFolderName)->whereKeyNot($folder->id)->exists();
 
         if ($duplicate) {
-            $this->addError('renameFolderName', 'A folder with this name already exists.');
+            $this->addError('renameFolderName', __('A folder with this name already exists.'));
 
             return;
         }
@@ -145,7 +145,7 @@ class MediaTable extends Component
 
         $this->closeRenameFolderModal();
 
-        session()->flash('success', 'Folder renamed successfully.');
+        session()->flash('success', __('Folder renamed successfully.'));
     }
 
     public function openRenameMediaModal(int $id, WorkspaceService $workspaceService): void
@@ -194,7 +194,7 @@ class MediaTable extends Component
 
         $this->closeRenameMediaModal();
 
-        session()->flash('success', 'Media renamed successfully.');
+        session()->flash('success', __('Media renamed successfully.'));
     }
 
     public function openCreateFolderForm(): void
@@ -220,7 +220,7 @@ class MediaTable extends Component
         $companyId = $workspaceService->companyId();
 
         if (!$companyId) {
-            session()->flash('error', 'Please select a workspace first.');
+            session()->flash('error', __('Please select a workspace first.'));
 
             return;
         }
@@ -236,7 +236,7 @@ class MediaTable extends Component
         $exists = MediaFolder::query()->forCompany($companyId)->where('parent_id', $this->currentFolderId)->where('name', $this->newFolderName)->exists();
 
         if ($exists) {
-            $this->addError('newFolderName', 'A folder with this name already exists.');
+            $this->addError('newFolderName', __('A folder with this name already exists.'));
 
             return;
         }
@@ -251,7 +251,7 @@ class MediaTable extends Component
 
         $this->closeCreateFolderForm();
 
-        session()->flash('success', 'Folder created successfully.');
+        session()->flash('success', __('Folder created successfully.'));
     }
 
     public function openFolder(int $id, WorkspaceService $workspaceService): void
@@ -302,14 +302,14 @@ class MediaTable extends Component
             ->findOrFail($id);
 
         if ($folder->children_count > 0 || $folder->media_assets_count > 0) {
-            session()->flash('error', 'Folder cannot be deleted because it is not empty.');
+            session()->flash('error', __('Folder cannot be deleted because it is not empty.'));
 
             return;
         }
 
         $folder->deleteOrFail();
 
-        session()->flash('success', 'Folder deleted successfully.');
+        session()->flash('success', __('Folder deleted successfully.'));
     }
 
     /*
@@ -417,7 +417,7 @@ class MediaTable extends Component
         $media = MediaAsset::query()->forCompany($workspaceService->companyId())->findOrFail($id);
 
         if (PlaylistZoneItem::where('media_asset_id', $media->id)->exists()) {
-            session()->flash('error', 'Media is used in a Playlist. Remove its Window items before deleting the file.');
+            session()->flash('error', __('Media is used in a Playlist. Remove its Window items before deleting the file.'));
             return;
         }
 
@@ -425,7 +425,7 @@ class MediaTable extends Component
             return;
         }
 
-        session()->flash('success', 'Media deleted successfully.');
+        session()->flash('success', __('Media deleted successfully.'));
     }
 
     public function deleteSelected(WorkspaceService $workspaceService): void
@@ -441,7 +441,7 @@ class MediaTable extends Component
         $mediaAssets = MediaAsset::query()->forCompany($workspaceService->companyId())->whereKey($ids->all())->get();
 
         if (PlaylistZoneItem::whereIn('media_asset_id', $mediaAssets->pluck('id'))->exists()) {
-            session()->flash('error', 'Some selected media are used in a Playlist. Remove their Window items before deleting files.');
+            session()->flash('error', __('Some selected media are used in a Playlist. Remove their Window items before deleting files.'));
             return;
         }
 
@@ -453,7 +453,7 @@ class MediaTable extends Component
 
         $this->clearSelection();
 
-        session()->flash('success', 'Selected media deleted successfully.');
+        session()->flash('success', __('Selected media deleted successfully.'));
     }
 
     private function deleteMediaFile(MediaAsset $media): bool
@@ -468,7 +468,7 @@ class MediaTable extends Component
             if ($exception->getCode() !== '23000') {
                 throw $exception;
             }
-            session()->flash('error', 'Media is referenced by a Playlist and cannot be deleted.');
+            session()->flash('error', __('Media is referenced by a Playlist and cannot be deleted.'));
             return false;
         }
 
@@ -606,7 +606,7 @@ class MediaTable extends Component
         $companyId = $workspaceService->companyId();
 
         if (!$companyId) {
-            session()->flash('error', 'Please select a workspace first.');
+            session()->flash('error', __('Please select a workspace first.'));
 
             return;
         }
@@ -645,7 +645,7 @@ class MediaTable extends Component
         $this->clearSelection();
         $this->closeMoveMediaModal();
 
-        session()->flash('success', 'Selected media moved successfully.');
+        session()->flash('success', __('Selected media moved successfully.'));
     }
 
     public function openMoveSingleMediaModal(int $id, WorkspaceService $workspaceService): void

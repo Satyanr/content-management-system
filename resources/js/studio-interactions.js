@@ -1,4 +1,5 @@
 import { clamp, canvasPoint, initialBox, moveBox, resizeBox, objectFit, requestToken } from './studio-geometry.js';
+import { studioText } from './studio-language.js';
 const copy = value => JSON.parse(JSON.stringify(value));
 const geometry = zone => ({ x: zone.x, y: zone.y, width: zone.width, height: zone.height });
 
@@ -48,8 +49,8 @@ export function studioInteractions() {
         },
         selectWindow(id) {
             if (this.busy || this.gesture) return false;
-            if(this.mediaDirty && id!==this.selectedZoneId){if(!window.confirm('Buang perubahan isi media yang belum disimpan?'))return false;this.mediaDirty=false;}
-            if (this.zoneDirty && id !== this.selectedZoneId && !window.confirm('Buang perubahan Window yang belum disimpan?')) return false;
+            if(this.mediaDirty && id!==this.selectedZoneId){if(!window.confirm(studioText('Buang perubahan isi media yang belum disimpan?')))return false;this.mediaDirty=false;}
+            if (this.zoneDirty && id !== this.selectedZoneId && !window.confirm(studioText('Buang perubahan Window yang belum disimpan?'))) return false;
             if (this.zoneDirty && id === this.selectedZoneId) return;
             this.selectedZoneId = id; this.zoneForm = this.zones[id] ? copy(this.zones[id]) : null; this.zoneDirty = false;
             this.syncMediaSelection?.();
@@ -67,7 +68,7 @@ export function studioInteractions() {
                 if (lastData) this.syncEditor(lastData);
                 return result === true;
             } catch (e) {
-                this.error = 'Perubahan belum tersimpan. Periksa koneksi, izin akun, dan workspace yang dipilih.';
+                this.error = studioText('Perubahan belum tersimpan. Periksa koneksi, izin akun, dan workspace yang dipilih.');
                 if (lastData) this.syncEditor(lastData);
                 return false;
             } finally {
@@ -106,12 +107,12 @@ export function studioInteractions() {
         },
         startWindow(event, id, handle = null) {
             if (event.button !== 0 || this.busy || this.preview) return;
-            if (this.zoneDirty) { this.error = 'Save or discard Window property edits before dragging.'; return; }
+            if (this.zoneDirty) { this.error = studioText('Save or discard Window property edits before dragging.'); return; }
             this.selectWindow(id);
             const zone = this.zones[id];
             if (!zone || !this.canEdit || zone.is_locked || this.selectedZoneId !== id) return;
             if (zone.width > this.width || zone.height > this.height || zone.x + zone.width > this.width || zone.y + zone.height > this.height) {
-                this.error = 'This Window is outside the canvas. Enlarge the canvas or correct its numeric geometry first.'; return;
+                this.error = studioText('This Window is outside the canvas. Enlarge the canvas or correct its numeric geometry first.'); return;
             }
             event.preventDefault(); event.stopPropagation();
             this.zoneDirty = false;
@@ -175,7 +176,7 @@ export function studioInteractions() {
         },
         confirmCanvas(width, height) {
             const overflow = width < this.extentX || height < this.extentY;
-            return { overflow, ok: !overflow || window.confirm('Some Windows on this Playlist will be outside the smaller canvas. Keep their original positions and sizes?') };
+            return { overflow, ok: !overflow || window.confirm(studioText('Some Windows on this Playlist will be outside the smaller canvas. Keep their original positions and sizes?')) };
         },
         async saveAll() {
             if (this.busy || this.gesture) return;
@@ -205,7 +206,7 @@ export function studioInteractions() {
             return this.perform(() => this.$wire.updateWindow(this.pageId, this.selectedZoneId, data));
         },
         async deleteWindow(id) {
-            if (!window.confirm('Delete this Window and its items? Source media files will be kept.')) return;
+            if (!window.confirm(studioText('Delete this Window and its items? Source media files will be kept.'))) return;
             await this.perform(() => this.$wire.deleteWindow(this.pageId, id));
         },
         async layerWindow(id, direction) { await this.perform(() => this.$wire.changeWindowLayer(this.pageId, id, direction), { refreshForm: false }); },

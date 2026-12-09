@@ -1,3 +1,5 @@
+@import './website-language.css';
+
 :root {
     --ink: #10232c;
     --muted: #526670;
@@ -52,6 +54,13 @@ section[id] { scroll-margin-top: 1.5rem; }
 .brand-mark { color: var(--dark); background: var(--accent); }
 .site-nav nav { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.5rem); font-size: .92rem; color: #cfddde; }
 .site-nav nav a:hover { color: var(--accent); }
+.site-nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.site-header .website-language {
+    --language-border: #48626a;
+    --language-color: #e2eceb;
+    --language-active: var(--accent);
+    --language-active-color: var(--dark);
+}
 .site-header a:focus-visible, .hero a:focus-visible, .download a:focus-visible { outline-color: var(--accent); }
 .site-button {
     display: inline-flex;
@@ -156,6 +165,11 @@ main h2 { font-size: clamp(1.9rem, 3.8vw, 3rem); line-height: 1.1; letter-spacin
     .brand { gap: .45rem; font-size: .85rem; }
     .site-nav .site-button { padding-inline: .65rem; font-size: .8rem; }
     .download-grid, .faq { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 581px) and (max-width: 760px) {
+    .site-nav { flex-wrap: wrap; gap: .65rem; padding-block: .75rem; }
+    .site-nav nav { order: 1; width: 100%; }
 }
 
 @media (max-width: 370px) {

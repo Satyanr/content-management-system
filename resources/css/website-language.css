@@ -1,0 +1,31 @@
+.website-language {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 1px solid var(--language-border, #ded7ea);
+    border-radius: .6rem;
+    color: var(--language-color, #54476f);
+}
+
+.website-language button {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: .2rem .45rem;
+    border: 0;
+    border-radius: .4rem;
+    background: transparent;
+    color: inherit;
+    font: 650 .75rem/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.website-language button:hover,
+.website-language button[aria-pressed="true"] {
+    background: var(--language-active, #eee8ff);
+    color: var(--language-active-color, #46258d);
+}
+
+.website-language button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}

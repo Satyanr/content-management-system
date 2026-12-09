@@ -1,5 +1,6 @@
-﻿<?php
+<?php
 
+use App\Http\Middleware\SetWebsiteLocale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -16,7 +17,7 @@ it('only displays a configured valid HTTPS download URL', function ($url, $avail
     if ($available) {
         $response->assertSee('href="https://example.com/player.exe"', false)->assertDontSee('Download belum tersedia');
     } else {
-        $response->assertSee('Download belum tersedia')->assertDontSee('Download Windows Player');
+        $response->assertSee('Download belum tersedia')->assertDontSee('Unduh Windows Player');
     }
 })->with([
     ['https://example.com/player.exe', true],
@@ -40,5 +41,17 @@ it('shows only explicitly configured checksum metadata for an available installe
     $this->get('/')->assertOk()->assertSee(strtoupper($digest));
 
     config(['player.windows_download_sha256' => 'invalid']);
-    $this->get('/')->assertOk()->assertDontSee('SHA-256')->assertSee('Download Windows Player');
+    $this->get('/')->assertOk()->assertDontSee('SHA-256')->assertSee('Unduh Windows Player');
+});
+
+it('switches the public website and login to either supported language', function () {
+    $this->get('/')->assertOk()->assertSee('lang="id"', false)->assertSee('Semua layar,');
+    $this->from('/')->post(route('website.language'), ['locale' => 'en'])
+        ->assertRedirect('/')->assertCookie(SetWebsiteLocale::COOKIE, 'en');
+
+    $this->withCookie(SetWebsiteLocale::COOKIE, 'en')->get('/')
+        ->assertOk()->assertSee('lang="en"', false)->assertSee('Every screen,')->assertDontSee('Semua layar,');
+    $this->get('/login')->assertOk()->assertSee('Log in')->assertSee('lang="en"', false);
+    $this->post(route('website.language'), ['locale' => 'id'])->assertCookie(SetWebsiteLocale::COOKIE, 'id');
+    $this->postJson(route('website.language'), ['locale' => 'fr'])->assertUnprocessable()->assertCookieMissing(SetWebsiteLocale::COOKIE);
 });

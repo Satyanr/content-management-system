@@ -4,14 +4,14 @@
     $total = $status['total'] ?? 0;
     $received = $status['received'] ?? 0;
     $percent = $total > 0 ? (int) floor(100 * $received / $total) : 0;
-    $label = match ($phase) {
+    $label = __(match ($phase) {
         'downloading' => 'Mengunduh paket playlist',
         'preparing' => 'Memeriksa cache Player',
         'verifying' => 'Memverifikasi paket playlist',
         'failed' => 'Sinkronisasi gagal. Player akan mencoba lagi.',
         'ready' => 'Paket playlist siap',
         default => 'Menunggu Player mengambil pembaruan',
-    };
+    });
 @endphp
 <div class="text-xs {{ $phase === 'failed' ? 'text-rose-700' : 'text-slate-600' }}">
     @if ($phase === 'downloading' && $total > 0)

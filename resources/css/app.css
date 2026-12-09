@@ -1,3 +1,4 @@
+@import './website-language.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

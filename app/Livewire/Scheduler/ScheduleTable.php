@@ -185,7 +185,7 @@ class ScheduleTable extends Component
         $this->showModal = false;
         $this->formCompanyId = null;
         $this->resetPage();
-        session()->flash('success', 'Schedule saved. Conflicts are resolved by priority, then lowest Schedule ID.');
+        session()->flash('success', __('Schedule saved. Conflicts are resolved by priority, then lowest Schedule ID.'));
 
         return true;
     }
@@ -229,7 +229,7 @@ class ScheduleTable extends Component
         Schedule::forCompany($this->company())->findOrFail($id)->deleteOrFail();
         $this->detail = null;
         $this->resetPage();
-        session()->flash('success', 'Schedule deleted.');
+        session()->flash('success', __('Schedule deleted.'));
     }
 
     public function toggleActive(int $id): void
@@ -239,13 +239,13 @@ class ScheduleTable extends Component
         DB::transaction(function () use ($company, $id) {
             $s = Schedule::forCompany($company)->lockForUpdate()->findOrFail($id);
             if (! $s->is_active && ! Playlist::forCompany($company)->where('is_active', true)->whereKey($s->playlist_id)->exists()) {
-                $this->addError('schedule', 'Choose an active Playlist before enabling this Schedule.');
+                $this->addError('schedule', __('Choose an active Playlist before enabling this Schedule.'));
 
                 return;
             }
             $s->update(['is_active' => ! $s->is_active]);
             $this->findConflicts($s->load('playlist'));
-            session()->flash('success', 'Schedule status updated.');
+            session()->flash('success', __('Schedule status updated.'));
         });
     }
 
@@ -282,7 +282,7 @@ class ScheduleTable extends Component
         [$date,$time] = explode('T', $this->probeTime);
         $utc = app(ScheduleClock::class)->wall($date, $time, app(ScheduleManager::class)->timezone($company));
         if (! $utc) {
-            $this->addError('probeTime', 'This local time does not exist due to a timezone clock change.');
+            $this->addError('probeTime', __('This local time does not exist due to a timezone clock change.'));
 
             return;
         }

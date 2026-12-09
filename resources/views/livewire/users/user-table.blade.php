@@ -1,11 +1,11 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-4">
-        <input type="text" wire:model.live="search" placeholder="Search users..."
+        <input type="text" wire:model.live="search" placeholder="{{ __('Search users...') }}"
             class="w-full md:w-80 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
 
         @can('users.create')
             <x-cms.button wire:click="openModal">
-                Add User
+                {{ __('Add User') }}
             </x-cms.button>
         @endcan
     </div>
@@ -14,12 +14,12 @@
 
     <x-cms.table>
         <x-slot name="head">
-            <x-cms.table-header>Name</x-cms.table-header>
-            <x-cms.table-header>Email</x-cms.table-header>
-            <x-cms.table-header>Company</x-cms.table-header>
-            <x-cms.table-header>Roles</x-cms.table-header>
-            <x-cms.table-header>Created</x-cms.table-header>
-            <x-cms.table-header align="right">Action</x-cms.table-header>
+            <x-cms.table-header>{{ __('Name') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Email') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Company') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Roles') }}</x-cms.table-header>
+            <x-cms.table-header>{{ __('Created') }}</x-cms.table-header>
+            <x-cms.table-header align="right">{{ __('Action') }}</x-cms.table-header>
         </x-slot>
 
         @forelse ($users as $user)
@@ -42,7 +42,7 @@
                             {{ $role->name }}
                         </x-cms.badge>
                     @empty
-                        <span class="text-gray-400">No role</span>
+                        <span class="text-gray-400">{{ __('No role') }}</span>
                     @endforelse
                 </x-cms.table-cell>
 
@@ -53,14 +53,14 @@
                 <x-cms.table-cell align="right" class="space-x-2">
                     @can('users.edit')
                         <x-cms.action-link wire:click="edit({{ $user->id }})">
-                            Edit
+                            {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
                     @can('users.delete')
                         <x-cms.action-link color="red" wire:click="delete({{ $user->id }})"
-                            wire:confirm="Are you sure you want to delete this user?">
-                            Delete
+                            wire:confirm="{{ __('Are you sure you want to delete this user?') }}">
+                            {{ __('Delete') }}
                         </x-cms.action-link>
                     @endcan
                 </x-cms.table-cell>
@@ -83,12 +83,12 @@
 
         <form wire:submit.prevent="save">
             <div class="p-4 space-y-4">
-                <x-cms.input label="Name" name="name" wire:model="name" />
+                <x-cms.input label="{{ __('Name') }}" name="name" wire:model="name" />
 
-                <x-cms.input label="Email" name="email" type="email" wire:model="email" />
+                <x-cms.input label="{{ __('Email') }}" name="email" type="email" wire:model="email" />
 
-                <x-cms.select label="Company" name="company_id" wire:model="company_id">
-                    <option value="">Select Company</option>
+                <x-cms.select label="{{ __('Company') }}" name="company_id" wire:model="company_id">
+                    <option value="">{{ __('Select Company') }}</option>
                     @foreach ($companies as $company)
                         <option value="{{ $company->id }}">{{ $company->name }}</option>
                     @endforeach
@@ -97,8 +97,8 @@
                 <x-cms.input label="{{ $isEdit ? 'Password (leave blank if unchanged)' : 'Password' }}" name="password"
                     type="password" wire:model="password" />
 
-                <x-cms.select label="Role" name="role" wire:model="role">
-                    <option value="">Select Role</option>
+                <x-cms.select label="{{ __('Role') }}" name="role" wire:model="role">
+                    <option value="">{{ __('Select Role') }}</option>
                     @foreach ($roles as $item)
                         <option value="{{ $item->name }}">{{ $item->name }}</option>
                     @endforeach
@@ -107,11 +107,11 @@
 
             <div class="flex justify-end gap-2 p-4 border-t">
                 <x-cms.button color="secondary" wire:click="closeModal">
-                    Cancel
+                    {{ __('Cancel') }}
                 </x-cms.button>
 
                 <x-cms.button type="submit">
-                    Save
+                    {{ __('Save') }}
                 </x-cms.button>
             </div>
         </form>

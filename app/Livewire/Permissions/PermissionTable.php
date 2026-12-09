@@ -78,7 +78,7 @@ class PermissionTable extends Component
         $this->closeModal();
         $this->resetForm();
 
-        session()->flash('success', $message);
+        session()->flash('success', __($message));
     }
 
     public function delete(int $id, PermissionService $permissionService): void
@@ -89,7 +89,7 @@ class PermissionTable extends Component
 
         $permissionService->delete($permission);
 
-        session()->flash('success', 'Permission deleted successfully.');
+        session()->flash('success', __('Permission deleted successfully.'));
     }
 
     public function render()

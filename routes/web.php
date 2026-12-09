@@ -17,8 +17,18 @@ use App\Http\Controllers\Admin\SchedulerController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Middleware\SetWebsiteLocale;
 use App\Services\PlaylistWorkspace;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/language', function (Request $request) {
+    $locale = $request->input('locale');
+    abort_unless(is_string($locale) && isset(SetWebsiteLocale::LANGUAGES[$locale]), 422);
+
+    return back()->withCookie(Cookie::make(SetWebsiteLocale::COOKIE, $locale, 60 * 24 * 365));
+})->name('website.language');
 
 Route::get('/', function () {
     $url = config('player.windows_download_url');

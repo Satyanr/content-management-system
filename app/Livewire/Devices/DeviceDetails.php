@@ -40,7 +40,7 @@ class DeviceDetails extends Component
         $device = $this->assignedDevice();
         $this->validate(['primaryPlaylist' => 'required|integer|min:1']);
         app(DevicePlaylistAssignment::class)->apply((int) $this->primaryPlaylist, [$device->id], 'device');
-        session()->flash('success', 'Perintah tersimpan; menunggu konfirmasi Player.');
+        session()->flash('success', __('Perintah tersimpan; menunggu konfirmasi Player.'));
     }
 
     public function retainPlaylist(): void

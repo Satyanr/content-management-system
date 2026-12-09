@@ -1,5 +1,6 @@
 import { PlaybackEngine, trackSegments, positive, itemDuration } from './studio-playback.js';
 import { MetadataPool, PlaybackRenderer } from './studio-playback-renderer.js';
+import { studioText } from './studio-language.js';
 export function formatTime(value) {
     const seconds=Math.max(0,Math.floor(Number(value)||0));
     return (seconds>=3600?Math.floor(seconds/3600)+':':'')+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
@@ -61,7 +62,7 @@ export function studioTimeline() {
             if(!engine || (!this.preview && !this.playbackMode))return;
             const element=this.preview?this.$refs.previewPlayback:this.$refs.inlinePlayback;
             if(!element)return;
-            renderer=new PlaybackRenderer(element,{onError:(src,info)=>{engine?.setMetadata(src,info ?? {status:'error',message:'Media unavailable / Unsupported codec'});this.metadata={...engine?.metadata};},onBlocked:()=>{this.audioBlocked=true;},onSeeking:value=>{this.mediaSeeking=value;},onDiagnostic:info=>this.mediaDiagnostic(info)});
+            renderer=new PlaybackRenderer(element,{translate:studioText,onError:(src,info)=>{engine?.setMetadata(src,info ?? {status:'error',message:'Media unavailable / Unsupported codec'});this.metadata={...engine?.metadata};},onBlocked:()=>{this.audioBlocked=true;},onSeeking:value=>{this.mediaSeeking=value;},onDiagnostic:info=>this.mediaDiagnostic(info)});
             this.updatePlayback(engine.snapshot());
             if(this.preview && this.$refs.previewArea){
                 resizeObserver=new ResizeObserver(()=>this.fitPlaybackPreview());resizeObserver.observe(this.$refs.previewArea);this.fitPlaybackPreview();
@@ -106,12 +107,12 @@ export function studioTimeline() {
         setLoop(){engine?.setLoop(this.loopPlaylist);},
         formatTime,
         playbackStatus(){
-            if(this.loadingPlayback)return 'Loading manifest';
-            if(this.playback.windows.some(w=>w.state==='loading'))return 'Loading metadata';
-            if(this.mediaSeeking)return 'Seeking';
-            return this.playback.state;
+            if(this.loadingPlayback)return studioText('Loading manifest');
+            if(this.playback.windows.some(w=>w.state==='loading'))return studioText('Loading metadata');
+            if(this.mediaSeeking)return studioText('Seeking');
+            return studioText(this.playback.state);
         },
-        async enterFullscreen(){try{await this.$refs.previewDialog.requestFullscreen();}catch{this.playbackError='Browser fullscreen is unavailable. The preview still fills the editor.';}},
+        async enterFullscreen(){try{await this.$refs.previewDialog.requestFullscreen();}catch{this.playbackError=studioText('Browser fullscreen is unavailable. The preview still fills the editor.');}},
         trapPreviewFocus(event) {
             const nodes=[...this.$refs.previewDialog.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length);
             const first=nodes[0],last=nodes.at(-1),active=document.activeElement;
@@ -151,16 +152,21 @@ export function studioTimeline() {
         },
         pageDurationLabel(id, windows){
             const page=this.playbackManifest?.pages.find(page=>page.id===id);
-            const timing=!page || page.durationPending ? 'Otomatis' : Number(page.duration.toFixed(2))+' dtk';
+            const timing=!page || page.durationPending ? studioText('Otomatis') : Number(page.duration.toFixed(2))+' '+studioText('dtk');
             return timing+' · '+windows+' Window';
         },
         fileDurationLabel(id){
             const item=this.playbackManifest?.pages.flatMap(p=>p.zones).flatMap(z=>z.items).find(i=>i.id===id);
-            return item?this.durationLabel(item):'Loading duration';
+            return item?this.durationLabel(item):studioText('Loading duration');
         },
         durationLabel(item){
-            if(!item.type && !positive(item.duration))return 'Unknown duration';
-            if(item.type==='video' && item.duration===null){const info=this.metadata[item.src];return info?.status==='error'?'Auto / '+(info.message || 'Unknown'):info?.duration||item.knownDuration?'Auto / '+Number(info?.duration||item.knownDuration).toFixed(2)+'s':'Auto / Loading metadata';}
+            if(!item.type && !positive(item.duration))return studioText('Unknown duration');
+            if(item.type==='video' && item.duration===null){
+                const info=this.metadata[item.src];
+                const duration=info?.duration || item.knownDuration;
+                const detail=info?.status==='error' ? studioText(info.message || 'Unknown') : duration ? Number(duration).toFixed(2)+'s' : studioText('Loading metadata');
+                return studioText('Auto')+' / '+detail;
+            }
             return (item.duration??10)+'s';
         },
         timelinePointer(event) {

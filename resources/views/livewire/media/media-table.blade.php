@@ -10,38 +10,38 @@
             <button type="button" wire:click="setTab('my_media')"
                 class="border-b-2 px-4 py-3 text-sm font-medium
                 {{ $activeTab === 'my_media' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
-                Media Saya
+                {{ __('Media Saya') }}
             </button>
 
             <button type="button" wire:click="setTab('upload')"
                 class="border-b-2 px-4 py-3 text-sm font-medium
                 {{ $activeTab === 'upload' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
-                Unggah
+                {{ __('Unggah') }}
             </button>
 
             <button type="button" wire:click="setTab('shared')"
                 class="border-b-2 px-4 py-3 text-sm font-medium
                 {{ $activeTab === 'shared' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
-                Dibagikan ke Saya
+                {{ __('Dibagikan ke Saya') }}
             </button>
         </div>
     </div>
 
     @if ($isAllCompanies)
         <div class="mb-6 rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-            Anda sedang melihat semua perusahaan. Pilih workspace untuk mengunggah media.
+            {{ __('Anda sedang melihat semua perusahaan. Pilih workspace untuk mengunggah media.') }}
         </div>
     @endif
 
     @if ($activeTab === 'upload')
         <div class="mb-4 text-sm text-gray-500">
-            Lokasi unggah:
+            {{ __('Lokasi unggah:') }}
 
             <span class="font-medium text-gray-900">
                 @if ($currentFolder)
                     {{ $currentFolder->name }}
                 @else
-                    Media Saya
+                    {{ __('Media Saya') }}
                 @endif
             </span>
         </div>
@@ -82,7 +82,7 @@
                 
                     openFilePicker() {
                         if (this.uploading) {
-                            alert('Please wait until current upload is finished.');
+                            alert(@js(__('Please wait until current upload is finished.')));
                             return;
                         }
                 
@@ -108,7 +108,7 @@
                 
                         if (selectedFiles.length > this.maxFiles) {
                             this.status = 'error';
-                            this.message = 'Maximum upload is ' + this.maxFiles + ' files.';
+                            this.message = @js(__('Maximum upload is :count files.')).replace(':count', this.maxFiles);
                 
                             alert(this.message);
                 
@@ -128,12 +128,10 @@
                                 .join('\n');
                 
                             this.status = 'error';
-                            this.message = 'File terlalu besar. Maksimal ' + this.maxUploadMb + 'MB per file.';
+                            this.message = @js(__('File terlalu besar. Maksimal :size MB per file.')).replace(':size', this.maxUploadMb);
                 
                             alert(
-                                'File terlalu besar.\n\n' +
-                                'Maksimal: ' + this.maxUploadMb + 'MB per file.\n\n' +
-                                'File yang melebihi limit:\n' + fileNames
+                                this.message + '\n\n' + fileNames
                             );
                 
                             event.target.value = '';
@@ -152,12 +150,12 @@
                                 icon: this.fileIconByName(file.name),
                                 progress: 0,
                                 status: 'uploading',
-                                message: 'Uploading media...'
+                                message: @js(__('Uploading media...'))
                             });
                         });
                 
                         this.status = 'uploading';
-                        this.message = 'Uploading media...';
+                        this.message = @js(__('Uploading media...'));
                 
                         this.$nextTick(() => {
                             this.uploadFiles(selectedFiles, batchId);
@@ -172,7 +170,7 @@
                         this.uploading = true;
                         this.status = 'uploading';
                         this.progress = 0;
-                        this.message = 'Uploading media...';
+                        this.message = @js(__('Uploading media...'));
                 
                         const formData = new FormData();
                 
@@ -211,13 +209,13 @@
                             if (this.xhr.status >= 200 && this.xhr.status < 300) {
                                 this.status = 'success';
                                 this.progress = 100;
-                                this.message = 'Unggah berhasil';
+                                this.message = @js(__('Unggah berhasil'));
                 
                                 this.uploadItems = this.uploadItems.map((item) => {
                                     if (item.batchId === batchId) {
                                         item.progress = 100;
                                         item.status = 'success';
-                                        item.message = 'Unggah berhasil';
+                                        item.message = @js(__('Unggah berhasil'));
                                     }
                 
                                     return item;
@@ -228,7 +226,7 @@
                                 return;
                             }
                 
-                            let responseMessage = 'Upload failed.';
+                            let responseMessage = @js(__('Upload failed.'));
                 
                             try {
                                 const response = JSON.parse(this.xhr.responseText);
@@ -241,7 +239,7 @@
                                     responseMessage = Object.values(response.errors).flat().join(' ');
                                 }
                             } catch (error) {
-                                responseMessage = 'Upload failed with server error.';
+                                responseMessage = @js(__('Upload failed with server error.'));
                             }
                 
                             this.status = 'error';
@@ -262,7 +260,7 @@
                         this.xhr.onerror = () => {
                             this.uploading = false;
                             this.status = 'error';
-                            this.message = 'Network or server error during upload.';
+                            this.message = @js(__('Network or server error during upload.'));
                 
                             this.uploadItems = this.uploadItems.map((item) => {
                                 if (item.batchId === batchId) {
@@ -279,12 +277,12 @@
                         this.xhr.onabort = () => {
                             this.uploading = false;
                             this.status = 'cancelled';
-                            this.message = 'Unggah dibatalkan.';
+                            this.message = @js(__('Unggah dibatalkan.'));
                 
                             this.uploadItems = this.uploadItems.map((item) => {
                                 if (item.batchId === batchId) {
                                     item.status = 'cancelled';
-                                    item.message = 'Unggah dibatalkan';
+                                    item.message = @js(__('Unggah dibatalkan'));
                                 }
                 
                                 return item;
@@ -342,25 +340,25 @@
                                 </div>
 
                                 <h2 class="pointer-events-none text-xl font-semibold text-gray-900">
-                                    Click or drag file to this area to upload
+                                    {{ __('Click or drag file to this area to upload') }}
                                 </h2>
 
                                 <p class="pointer-events-none mt-3 text-sm text-gray-500">
-                                    File will upload automatically after selected.
+                                    {{ __('File will upload automatically after selected.') }}
                                 </p>
 
                                 <div
                                     class="pointer-events-none mt-10 grid max-w-4xl grid-cols-1 gap-8 text-left text-sm text-gray-600 md:grid-cols-2">
                                     <ul class="list-disc space-y-3 pl-5">
-                                        <li>Image support: jpg, jpeg, png, webp, gif, bmp</li>
-                                        <li>PDF file is supported</li>
-                                        <li>Maximum 100 files per upload</li>
+                                        <li>{{ __('Image support: jpg, jpeg, png, webp, gif, bmp') }}</li>
+                                        <li>{{ __('PDF file is supported') }}</li>
+                                        <li>{{ __('Maximum 100 files per upload') }}</li>
                                     </ul>
 
                                     <ul class="list-disc space-y-3 pl-5">
-                                        <li>Video support: mp4, avi, mpeg, mov, wmv, m4v</li>
-                                        <li>Current max file size: 200MB</li>
-                                        <li>For larger video, chunk upload will be added later</li>
+                                        <li>{{ __('Video support: mp4, avi, mpeg, mov, wmv, m4v') }}</li>
+                                        <li>{{ __('Current max file size: 200MB') }}</li>
+                                        <li>{{ __('For larger video, chunk upload will be added later') }}</li>
                                     </ul>
                                 </div>
                             </div>
@@ -376,11 +374,11 @@
                             <div class="mb-6 flex items-center justify-between">
                                 <div>
                                     <h2 class="text-lg font-semibold text-gray-900">
-                                        Upload Media
+                                        {{ __('Upload Media') }}
                                     </h2>
 
                                     <p class="mt-1 text-sm text-gray-500">
-                                        File akan diunggah otomatis setelah dipilih.
+                                        {{ __('File akan diunggah otomatis setelah dipilih.') }}
                                     </p>
                                 </div>
 
@@ -388,28 +386,28 @@
                                     <button type="button" x-on:click="openFilePicker"
                                         class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         x-bind:disabled="uploading">
-                                        + Unggah Media
+                                        {{ __('+ Unggah Media') }}
                                     </button>
 
                                     <button type="button" x-on:click="resetUpload"
                                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                                        Clear
+                                        {{ __('Clear') }}
                                     </button>
 
                                     <button type="button" x-on:click="goToMyMedia"
                                         class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100">
-                                        View in Media Saya
+                                        {{ __('View in Media Saya') }}
                                     </button>
                                 </div>
                             </div>
 
                             <div class="mb-3 text-sm font-semibold text-gray-900">
                                 <span x-show="uploading">
-                                    Uploading <span x-text="uploadItems.length"></span> file(s)
+                                    {{ __('Uploading') }} <span x-text="uploadItems.length"></span> {{ __('file(s)') }}
                                 </span>
 
                                 <span x-show="!uploading">
-                                    Uploaded <span x-text="uploadedCount()"></span> / <span
+                                    {{ __('Uploaded') }} <span x-text="uploadedCount()"></span> / <span
                                         x-text="uploadItems.length"></span>
                                 </span>
                             </div>
@@ -450,7 +448,7 @@
                                                     </div>
 
                                                     <span class="text-sm font-medium text-gray-900">
-                                                        Unggah berhasil
+                                                        {{ __('Unggah berhasil') }}
                                                     </span>
                                                 </div>
                                             </template>
@@ -462,14 +460,14 @@
 
                                             <template x-if="item.status === 'cancelled'">
                                                 <div class="w-full rounded-lg bg-gray-50 px-4 py-2 text-sm text-gray-700">
-                                                    Unggah dibatalkan
+                                                    {{ __('Unggah dibatalkan') }}
                                                 </div>
                                             </template>
                                         </div>
 
                                         <button type="button" x-on:click="removeItem(item.id)"
                                             class="flex h-10 w-10 shrink-0 items-center justify-center text-4xl leading-none text-gray-500 hover:text-red-600"
-                                            title="Keluarkan">
+                                            title="{{ __('Keluarkan') }}">
                                             ×
                                         </button>
                                     </div>
@@ -487,7 +485,7 @@
             <div class="flex items-center justify-between gap-4">
                 <div class="flex min-w-0 items-center gap-2 text-sm">
                     <button type="button" wire:click="goToRoot" class="font-medium text-blue-600 hover:text-blue-700">
-                        Media Saya
+                        {{ __('Media Saya') }}
                     </button>
 
                     @foreach ($breadcrumbs as $folder)
@@ -504,7 +502,7 @@
                     @if (!$isAllCompanies)
                         <button type="button" wire:click="openCreateFolderForm"
                             class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                            + Folder Baru
+                            {{ __('+ Folder Baru') }}
                         </button>
                     @endif
                 @endcan
@@ -513,7 +511,7 @@
             @if ($currentFolder)
                 <button type="button" wire:click="goToParent"
                     class="flex w-fit items-center gap-2 text-sm text-gray-600 hover:text-blue-600">
-                    ← Back
+                    {{ __('← Back') }}
                 </button>
             @endif
         </div>
@@ -523,11 +521,11 @@
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
                     <div class="flex-1">
                         <label class="mb-2 block text-sm font-medium text-gray-700">
-                            Nama Folder
+                            {{ __('Nama Folder') }}
                         </label>
 
                         <input type="text" wire:model="newFolderName" wire:keydown.enter="createFolder"
-                            placeholder="Example: Project Jakarta"
+                            placeholder="{{ __('Example: Project Jakarta') }}"
                             class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                             autofocus>
 
@@ -541,12 +539,12 @@
                     <div class="flex gap-2">
                         <button type="button" wire:click="closeCreateFolderForm"
                             class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                            Batal
+                            {{ __('Batal') }}
                         </button>
 
                         <button type="button" wire:click="createFolder"
                             class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                            Buat Folder
+                            {{ __('Buat Folder') }}
                         </button>
                     </div>
                 </div>
@@ -555,35 +553,35 @@
 
         <div class="mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div class="flex flex-col gap-3 md:flex-row">
-                <input type="text" wire:model.live.debounce.500ms="search" placeholder="Cari media..."
+                <input type="text" wire:model.live.debounce.500ms="search" placeholder="{{ __('Cari media...') }}"
                     class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500 md:w-80">
 
                 <select wire:model.live="type"
                     class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500 md:w-48">
-                    <option value="">All Types</option>
-                    <option value="image">Image</option>
-                    <option value="video">Video</option>
-                    <option value="pdf">PDF</option>
-                    <option value="other">Other</option>
+                    <option value="">{{ __('All Types') }}</option>
+                    <option value="image">{{ __('Image') }}</option>
+                    <option value="video">{{ __('Video') }}</option>
+                    <option value="pdf">{{ __('PDF') }}</option>
+                    <option value="other">{{ __('Other') }}</option>
                 </select>
             </div>
 
             <div class="flex flex-wrap gap-2">
                 <button type="button" wire:click="selectCurrentPage"
                     class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    Select Page
+                    {{ __('Select Page') }}
                 </button>
 
                 @if (count($selectedMediaIds) > 0)
                     <button type="button" wire:click="clearSelection"
                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Clear
+                        {{ __('Clear') }}
                     </button>
 
                     @can('media.edit')
                         <button type="button" wire:click="openMoveMediaModal"
                             class="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
-                            Move to...
+                            {{ __('Move to...') }}
                         </button>
                     @endcan
                 @endif
@@ -592,20 +590,21 @@
 
         @if (count($selectedMediaIds) > 0)
             <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-                {{ count($selectedMediaIds) }} media selected.
+                {{ count($selectedMediaIds) }} {{ __('media selected.') }}
             </div>
         @endif
 
         @if ($folders->count())
             <div class="mb-6">
                 <div class="mb-3 text-sm font-semibold text-gray-700">
-                    Folders
+                    {{ __('Folders') }}
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     @foreach ($folders as $folder)
-                        <div wire:click="openFolder({{ $folder->id }})"
-                            class="group cursor-pointer rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
+                        <div wire:key="media-folder-{{ $folder->id }}" wire:click="openFolder({{ $folder->id }})" x-data="{ menuOpen: false }"
+                            :class="menuOpen ? 'z-40' : 'z-0'"
+                            class="group relative cursor-pointer rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
                             <div class="flex items-center gap-4">
                                 <div
                                     class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-3xl">
@@ -618,39 +617,41 @@
                                     </div>
 
                                     <div class="mt-1 text-xs text-gray-500">
-                                        {{ $folder->children_count }} folders
-                                        ·
+                                        {{ $folder->children_count }} {{ __('folders ·') }}
                                         {{ $folder->media_assets_count }} media
                                     </div>
                                 </div>
 
-                                <div x-data="{ open: false }" class="relative z-50 shrink-0" wire:click.stop
-                                    x-on:click.stop @click.outside="open = false">
-                                    <button type="button" x-on:click="open = ! open"
-                                        class="flex h-8 w-8 items-center justify-center rounded-lg text-xl text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-gray-900 group-hover:opacity-100">
+                                @canany(['media.edit', 'media.delete'])
+                                <div class="relative shrink-0" x-on:click.stop @click.outside="menuOpen = false"
+                                    @keydown.escape.stop="menuOpen = false; $refs.folderTrigger.focus()">
+                                    <button x-ref="folderTrigger" type="button" @click="menuOpen = !menuOpen"
+                                        :aria-expanded="menuOpen" aria-controls="folder-actions-{{ $folder->id }}" aria-label="{{ __('Folder actions') }}"
+                                        class="flex h-8 w-8 items-center justify-center rounded-lg text-xl text-gray-500 hover:bg-gray-100 hover:text-gray-900">
                                         ⋮
                                     </button>
 
-                                    <div x-show="open" x-transition style="display: none;"
-                                        class="absolute right-0 top-full z-[9999] mt-2 w-40 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl">
+                                    <div id="folder-actions-{{ $folder->id }}" x-cloak x-show="menuOpen"
+                                        class="absolute right-0 top-full mt-2 w-40 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                                         @can('media.edit')
                                             <button type="button"
                                                 wire:click="openRenameFolderModal({{ $folder->id }})"
-                                                x-on:click="open = false"
+                                                x-on:click="menuOpen = false"
                                                 class="block w-full px-4 py-3 text-left text-sm text-gray-700 hover:bg-gray-100">
-                                                Rename
+                                                {{ __('Rename') }}
                                             </button>
                                         @endcan
 
                                         @can('media.delete')
                                             <button type="button" wire:click="deleteFolder({{ $folder->id }})"
-                                                wire:confirm="Hapus folder ini?" x-on:click="open = false"
+                                                wire:confirm="{{ __('Hapus folder ini?') }}" x-on:click="menuOpen = false"
                                                 class="block w-full border-t border-gray-100 px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50">
-                                                Hapus
+                                                {{ __('Hapus') }}
                                             </button>
                                         @endcan
                                     </div>
                                 </div>
+                                @endcanany
                             </div>
                         </div>
                     @endforeach
@@ -664,7 +665,7 @@
                     $isSelected = in_array((string) $media->id, $selectedMediaIds, true);
                 @endphp
 
-                <div x-data="{ clickTimer: null }"
+                <div wire:key="media-file-{{ $media->id }}" x-data="{ clickTimer: null, menuOpen: false }"
                     x-on:click="
             if (clickTimer) {
                 clearTimeout(clickTimer);
@@ -678,7 +679,8 @@
                 clickTimer = null;
             }, 220);
         "
-                    class="group relative z-0 cursor-pointer overflow-visible rounded-xl border bg-white shadow-sm transition-all duration-200 hover:z-30 hover:-translate-y-0.5 hover:shadow-lg
+                    :class="menuOpen ? 'z-40' : 'z-0 hover:z-30'"
+                    class="group relative cursor-pointer overflow-visible rounded-xl border bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg
         {{ $isSelected ? 'border-blue-500 ring-2 ring-blue-100' : 'border-gray-200 hover:border-blue-300' }}">
                     <div
                         class="relative flex h-44 items-center justify-center overflow-hidden rounded-t-xl bg-gray-100">
@@ -700,7 +702,7 @@
                         </div>
 
                         @if ($isAllCompanies)
-                            <div class="flex h-full w-full items-center justify-center bg-gray-100 p-3 text-center text-xs text-gray-500">Select a workspace to access this media.</div>
+                            <div class="flex h-full w-full items-center justify-center bg-gray-100 p-3 text-center text-xs text-gray-500">{{ __('Select a workspace to access this media.') }}</div>
                         @elseif ($media->type === 'image')
                             <img src="{{ $media->url }}" alt="{{ $media->title }}"
                                 class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
@@ -747,7 +749,7 @@
                                         </div>
 
                                         <div class="text-sm font-semibold">
-                                            {{ strtoupper($media->extension) }} Video
+                                            {{ strtoupper($media->extension) }} {{ __('Video') }}
                                         </div>
                                     </div>
 
@@ -760,12 +762,12 @@
                         @elseif ($media->type === 'pdf')
                             <div class="text-center">
                                 <div class="text-4xl">📄</div>
-                                <div class="mt-2 text-sm font-medium text-gray-600">PDF</div>
+                                <div class="mt-2 text-sm font-medium text-gray-600">{{ __('PDF') }}</div>
                             </div>
                         @else
                             <div class="text-center">
                                 <div class="text-4xl">📁</div>
-                                <div class="mt-2 text-sm font-medium text-gray-600">File</div>
+                                <div class="mt-2 text-sm font-medium text-gray-600">{{ __('File') }}</div>
                             </div>
                         @endif
                     </div>
@@ -782,46 +784,46 @@
                                 </div>
                             </div>
 
-                            <div x-data="{ open: false }" class="relative z-[100] shrink-0" x-on:click.stop
-                                @click.outside="open = false">
-                                <button type="button" x-on:click="open = ! open"
+                            <div class="relative z-10 shrink-0" x-on:click.stop @click.outside="menuOpen = false"
+                                @keydown.escape.stop="menuOpen = false; $refs.mediaTrigger.focus()">
+                                <button x-ref="mediaTrigger" type="button" @click="menuOpen = !menuOpen"
+                                    :aria-expanded="menuOpen" aria-controls="media-actions-{{ $media->id }}" aria-label="{{ __('Media actions') }}"
                                     class="flex h-8 w-8 items-center justify-center rounded-lg text-xl text-gray-500 hover:bg-gray-100 hover:text-gray-900">
                                     ⋮
                                 </button>
 
-                                <div x-show="open" x-transition
-                                    class="absolute right-0 top-full z-[9999] mt-2 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl"
-                                    style="display: none;">
+                                <div id="media-actions-{{ $media->id }}" x-cloak x-show="menuOpen"
+                                    class="absolute right-0 top-full mt-2 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                                     <button type="button" wire:click="openPreview({{ $media->id }})"
-                                        x-on:click="open = false"
+                                        x-on:click="menuOpen = false"
                                         class="block w-full px-4 py-3 text-left text-sm text-gray-700 hover:bg-gray-100">
-                                        Preview
+                                        {{ __('Preview') }}
                                     </button>
 
-                                    <a href="{{ $media->url }}" download x-on:click="open = false"
+                                    <a href="{{ $media->url }}" download x-on:click="menuOpen = false"
                                         class="block w-full px-4 py-3 text-left text-sm text-gray-700 hover:bg-gray-100">
-                                        Download
+                                        {{ __('Download') }}
                                     </a>
                                     @can('media.edit')
                                         <button type="button" wire:click="openRenameMediaModal({{ $media->id }})"
-                                            x-on:click="open = false"
+                                            x-on:click="menuOpen = false"
                                             class="block w-full px-4 py-3 text-left text-sm text-gray-700 hover:bg-gray-100">
-                                            Rename
+                                            {{ __('Rename') }}
                                         </button>
 
                                         <button type="button" wire:click="openMoveSingleMediaModal({{ $media->id }})"
-                                            x-on:click="open = false"
+                                            x-on:click="menuOpen = false"
                                             class="block w-full px-4 py-3 text-left text-sm text-gray-700 hover:bg-gray-100">
-                                            Move to...
+                                            {{ __('Move to...') }}
                                         </button>
                                     @endcan
 
                                     @can('media.delete')
                                         <button type="button" wire:click="delete({{ $media->id }})"
-                                            wire:confirm="Are you sure you want to delete this media?"
-                                            x-on:click="open = false"
+                                            wire:confirm="{{ __('Are you sure you want to delete this media?') }}"
+                                            x-on:click="menuOpen = false"
                                             class="block w-full px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50">
-                                            Hapus
+                                            {{ __('Hapus') }}
                                         </button>
                                     @endcan
                                 </div>
@@ -830,7 +832,7 @@
 
                         <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
                             <span class="rounded bg-gray-100 px-2 py-1 uppercase">
-                                {{ $media->type }}
+                                {{ __($media->type) }}
                             </span>
 
                             <span>{{ $media->size_formatted }}</span>
@@ -838,14 +840,14 @@
 
                         @if ($isAllCompanies)
                             <div class="mt-2 text-xs text-gray-500">
-                                Company: {{ $media->company?->name ?? '-' }}
+                                {{ __('Company:') }} {{ $media->company?->name ?? '-' }}
                             </div>
                         @endif
                     </div>
                 </div>
             @empty
                 <div class="col-span-full rounded-xl border border-gray-200 bg-white p-8 text-center text-gray-500">
-                    Belum ada media. Pilih Unggah untuk menambahkan gambar atau video.
+                    {{ __('Belum ada media. Pilih Unggah untuk menambahkan gambar atau video.') }}
                 </div>
             @endforelse
         </div>
@@ -857,22 +859,22 @@
 
     @if ($activeTab === 'shared')
         <div class="rounded-xl border border-gray-200 bg-white p-10 text-center text-gray-500">
-            Shared media will be added later.
+            {{ __('Shared media will be added later.') }}
         </div>
     @endif
 
     @if ($showRenameFolderModal)
         <div class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50 p-4"
             wire:click="closeRenameFolderModal">
-            <div wire:click.stop class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+            <div @click.stop class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
                 <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900">
-                            Ubah Nama Folder
+                            {{ __('Ubah Nama Folder') }}
                         </h2>
 
                         <p class="mt-1 text-sm text-gray-500">
-                            Change folder name.
+                            {{ __('Change folder name.') }}
                         </p>
                     </div>
 
@@ -884,7 +886,7 @@
 
                 <div class="p-6">
                     <label class="mb-2 block text-sm font-medium text-gray-700">
-                        Nama Folder
+                        {{ __('Nama Folder') }}
                     </label>
 
                     <input type="text" wire:model="renameFolderName" wire:keydown.enter="renameFolder"
@@ -900,18 +902,18 @@
                 <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
                     <button type="button" wire:click="closeRenameFolderModal"
                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Batal
+                        {{ __('Batal') }}
                     </button>
 
                     <button type="button" wire:click="renameFolder" wire:loading.attr="disabled"
                         wire:target="renameFolder"
                         class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
                         <span wire:loading.remove wire:target="renameFolder">
-                            Simpan
+                            {{ __('Simpan') }}
                         </span>
 
                         <span wire:loading wire:target="renameFolder">
-                            Saving...
+                            {{ __('Saving...') }}
                         </span>
                     </button>
                 </div>
@@ -922,15 +924,15 @@
     @if ($showRenameMediaModal)
         <div class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50 p-4"
             wire:click="closeRenameMediaModal">
-            <div wire:click.stop class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+            <div @click.stop class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
                 <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900">
-                            Rename Media
+                            {{ __('Rename Media') }}
                         </h2>
 
                         <p class="mt-1 text-sm text-gray-500">
-                            Change the display name of this media.
+                            {{ __('Change the display name of this media.') }}
                         </p>
                     </div>
 
@@ -942,7 +944,7 @@
 
                 <div class="p-6">
                     <label class="mb-2 block text-sm font-medium text-gray-700">
-                        Media Name
+                        {{ __('Media Name') }}
                     </label>
 
                     <input type="text" wire:model="renameMediaTitle" wire:keydown.enter="renameMedia"
@@ -958,18 +960,18 @@
                 <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
                     <button type="button" wire:click="closeRenameMediaModal"
                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Batal
+                        {{ __('Batal') }}
                     </button>
 
                     <button type="button" wire:click="renameMedia" wire:loading.attr="disabled"
                         wire:target="renameMedia"
                         class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
                         <span wire:loading.remove wire:target="renameMedia">
-                            Simpan
+                            {{ __('Simpan') }}
                         </span>
 
                         <span wire:loading wire:target="renameMedia">
-                            Saving...
+                            {{ __('Saving...') }}
                         </span>
                     </button>
                 </div>
@@ -980,16 +982,16 @@
     @if ($showMoveMediaModal)
         <div class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50 p-4"
             wire:click="closeMoveMediaModal">
-            <div wire:click.stop class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+            <div @click.stop class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
                 {{-- Header --}}
                 <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900">
-                            Move Media
+                            {{ __('Move Media') }}
                         </h2>
 
                         <p class="mt-1 text-sm text-gray-500">
-                            {{ count($selectedMediaIds) }} media selected
+                            {{ count($selectedMediaIds) }} {{ __('media selected') }}
                         </p>
                     </div>
 
@@ -1002,13 +1004,13 @@
                 {{-- Body --}}
                 <div class="p-6">
                     <label class="mb-2 block text-sm font-medium text-gray-700">
-                        Destination
+                        {{ __('Destination') }}
                     </label>
 
                     <select wire:model="moveTargetFolderId"
                         class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
                         <option value="">
-                            Media Saya / Root
+                            {{ __('Media Saya / Root') }}
                         </option>
 
                         @foreach ($moveFolders as $folder)
@@ -1025,7 +1027,7 @@
                     </select>
 
                     <div class="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-700">
-                        Media files will remain in storage. Only their library folder location will change.
+                        {{ __('Media files will remain in storage. Only their library folder location will change.') }}
                     </div>
                 </div>
 
@@ -1033,18 +1035,18 @@
                 <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
                     <button type="button" wire:click="closeMoveMediaModal"
                         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Batal
+                        {{ __('Batal') }}
                     </button>
 
                     <button type="button" wire:click="moveSelectedMedia" wire:loading.attr="disabled"
                         wire:target="moveSelectedMedia"
                         class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
                         <span wire:loading.remove wire:target="moveSelectedMedia">
-                            Move
+                            {{ __('Move') }}
                         </span>
 
                         <span wire:loading wire:target="moveSelectedMedia">
-                            Moving...
+                            {{ __('Moving...') }}
                         </span>
                     </button>
                 </div>
@@ -1073,9 +1075,9 @@
             </div>
 
             <div class="absolute right-4 top-4 z-30">
-                <a href="{{ $previewMedia->url }}" download wire:click.stop
+                <a href="{{ $previewMedia->url }}" download @click.stop
                     class="rounded-lg bg-white px-4 py-2 text-sm font-medium text-gray-900 shadow hover:bg-gray-100">
-                    Download
+                    {{ __('Download') }}
                 </a>
             </div>
 
@@ -1090,7 +1092,7 @@
             </button>
 
             <div class="flex h-full w-full items-center justify-center px-20 pb-32 pt-20">
-                <div wire:click.stop class="relative flex max-h-[76vh] max-w-[86vw] items-center justify-center">
+                <div @click.stop class="relative flex max-h-[76vh] max-w-[86vw] items-center justify-center">
                     @if ($previewMedia->type === 'image')
                         <img src="{{ $previewMedia->url }}" alt="{{ $previewMedia->title }}"
                             class="max-h-[76vh] max-w-[86vw] object-contain shadow-2xl">
@@ -1122,16 +1124,16 @@
                                     </div>
 
                                     <div class="text-lg font-semibold">
-                                        {{ strtoupper($previewMedia->extension) }} Video
+                                        {{ strtoupper($previewMedia->extension) }} {{ __('Video') }}
                                     </div>
 
                                     <div class="mt-2 text-sm text-gray-300">
-                                        Browser preview may not support this format.
+                                        {{ __('Browser preview may not support this format.') }}
                                     </div>
 
-                                    <a href="{{ $previewMedia->url }}" target="_blank" wire:click.stop
+                                    <a href="{{ $previewMedia->url }}" target="_blank" @click.stop
                                         class="mt-5 inline-block rounded-lg bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100">
-                                        Open File
+                                        {{ __('Open File') }}
                                     </a>
                                 </div>
                             </div>
@@ -1147,9 +1149,9 @@
                                 {{ $previewMedia->title }}
                             </div>
 
-                            <a href="{{ $previewMedia->url }}" target="_blank" wire:click.stop
+                            <a href="{{ $previewMedia->url }}" target="_blank" @click.stop
                                 class="mt-5 inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                                Open File
+                                {{ __('Open File') }}
                             </a>
                         </div>
                     @endif
@@ -1157,7 +1159,7 @@
             </div>
 
             @if (isset($previewList) && $previewList->count())
-                <div wire:click.stop
+                <div @click.stop
                     class="absolute bottom-6 left-1/2 z-30 w-[80vw] -translate-x-1/2 overflow-x-auto rounded-xl bg-black/50 p-3 backdrop-blur">
                     <div class="flex gap-3">
                         @foreach ($previewList as $item)
