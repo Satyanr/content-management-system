@@ -21,7 +21,7 @@ export class PlayerRuntime {
         await this.store.init(); await this.ledger.init();
         const saved = await readJson(path.join(this.root, 'settings.json'), {});
         for (const name of ['kiosk', 'alwaysOnTop', 'autoStart', 'muted']) if (typeof saved[name] === 'boolean') this.settings[name] = saved[name];
-        if (Number.isSafeInteger(saved.displayId)) this.settings.displayId = saved.displayId;
+        if (saved.displayId === 'primary' || Number.isSafeInteger(saved.displayId)) this.settings.displayId = saved.displayId;
         if (saved.canvasFit === 'contain') this.settings.canvasFit = 'contain';
         if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) this.settings.volume = saved.volume;
         const pin = saved.pin && /^[a-f0-9]{64}$/.test(saved.pin.hash ?? '') && /^[a-f0-9]{32}$/.test(saved.pin.salt ?? '') ? saved.pin : null;

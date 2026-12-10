@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>CMS Signage Player Settings</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="settings-window">
+<main id="operator">
+    <header><h1>Player settings</h1><button id="close" class="secondary">Close</button></header>
+    <section id="setup" class="settings-section" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title">Connect your display</h2>
+        <p>Enter a one-time activation code from your CMS workspace.</p>
+        <form id="activation">
+            <label>CMS server URL<input id="origin" type="url" placeholder="https://cms.example.com" required maxlength="2048"></label>
+            <label>Activation code<input id="code" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required maxlength="24"></label>
+            <div class="actions">
+                <button id="activate" type="submit">Activate device</button>
+                <button id="cancel-repair" class="secondary" type="button" hidden>Cancel</button>
+            </div>
+            <p id="activation-error" role="alert"></p>
+        </form>
+    </section>
+    <p id="operation-error" role="alert"></p>
+    <form id="unlock-form" class="settings-section" hidden>
+        <label>Operator PIN<input id="unlock-pin" type="password" inputmode="numeric" autocomplete="off" required minlength="6" maxlength="12"></label>
+        <button>Unlock for 5 minutes</button>
+    </form>
+    <form id="settings-form" class="settings-section" hidden>
+        <fieldset id="settings-fields">
+            <legend>Playback</legend>
+            <label>Playlist display<select id="display" aria-describedby="display-hint"></select></label>
+            <p id="display-hint" class="hint">Automatic uses an extended display when available.</p>
+            <label>Playlist scaling<select id="canvas-fit" aria-describedby="canvas-fit-hint">
+                <option value="cover">Fill screen</option>
+                <option value="contain">Show entire playlist</option>
+            </select></label>
+            <p id="canvas-fit-hint" class="hint">Fill screen preserves proportions and may crop the edges. Show entire playlist may leave black bars.</p>
+            <div class="checks">
+                <label><input type="checkbox" id="kiosk"> Kiosk mode</label>
+                <label><input type="checkbox" id="top"> Always on top</label>
+                <label><input type="checkbox" id="autostart"> Start after Windows login</label>
+                <label><input type="checkbox" id="muted"> Mute audio</label>
+            </div>
+            <label>Volume<input type="range" id="volume" min="0" max="1" step="0.05"></label>
+            <label>Set / replace PIN (6–12 digits)<input id="new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label>
+            <p class="hint">Kiosk mode blocks normal closing and minimization. Set a PIN to restrict local settings.</p>
+            <button>Save settings</button>
+        </fieldset>
+    </form>
+    <section class="settings-section" aria-labelledby="status-title">
+        <h2 id="status-title">Device status</h2>
+        <dl id="status"></dl>
+        <div class="actions">
+            <button id="sync" class="secondary" disabled>Sync now</button>
+            <button id="restart" class="secondary" disabled>Restart Player</button>
+            <button id="repair" class="secondary" disabled>Re-pair device</button>
+        </div>
+    </section>
+</main>
+<script type="module" src="/settings.js"></script>
+</body>
+</html>

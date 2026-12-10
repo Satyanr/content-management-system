@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { manifest, publicId, token } from '../fixtures.js';
+import { settingsPage } from '../settings-window.js';
 const executablePath = process.env.CMS_TEST_ELECTRON_EXECUTABLE || undefined;
 test('Windows hidden setup, sandbox and selected-display bounds smoke', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'cms-player-e2e-'));
@@ -13,24 +14,95 @@ test('Windows hidden setup, sandbox and selected-display bounds smoke', async ()
     try {
         application = await electron.launch({ executablePath, args: ['.', '--smoke-test', '--test-data-dir=' + directory], cwd: process.cwd(), env });
         const page = await application.firstWindow();
-        await expect(page.locator('#setup')).toBeVisible();
-        await expect(page.locator('h1', { hasText: 'Connect your display' })).toBeVisible();
+        const settings = await settingsPage(application);
+        await expect(settings.locator('#setup')).toBeVisible();
+        await expect(settings.getByRole('heading', { name: 'Connect your display' })).toBeVisible();
+        await expect(page.locator('#operator')).toHaveCount(0);
+        await expect(settings.locator('#canvas')).toHaveCount(0);
         expect(await page.evaluate(() => typeof window.require)).toBe('undefined');
+        expect(await settings.evaluate(() => typeof window.require)).toBe('undefined');
         expect(await page.evaluate(() => Object.keys(window.player))).not.toContain('token');
+        expect(await page.evaluate(() => typeof window.player.settings)).toBe('undefined');
+        expect(await settings.evaluate(() => typeof window.player.begin)).toBe('undefined');
         const config = await application.evaluate(({ BrowserWindow }) => {
-            const win = BrowserWindow.getAllWindows()[0], options = win.webContents.getLastWebPreferences();
-            return { fullScreen: win.isFullScreen(), sandbox: options.sandbox, isolation: options.contextIsolation, node: options.nodeIntegration };
+            return BrowserWindow.getAllWindows().map(win => {
+                const { sandbox, contextIsolation, nodeIntegration } = win.webContents.getLastWebPreferences();
+                return { sandbox, contextIsolation, nodeIntegration };
+            });
         });
-        expect(config).toMatchObject({ sandbox: true, isolation: true, node: false });
+        expect(config).toEqual(Array(2).fill({ sandbox: true, contextIsolation: true, nodeIntegration: false }));
+        await expect(settings.locator('#display')).toHaveValue('auto');
         // A hidden Windows window cannot enter OS fullscreen until shown; verify selected-display bounds here.
         expect(await application.evaluate(({ BrowserWindow, screen }) => {
-            const bounds = BrowserWindow.getAllWindows()[0].getBounds(), target = screen.getPrimaryDisplay().bounds;
+            const playback = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('/index.html'));
+            const primary = screen.getPrimaryDisplay();
+            const bounds = playback.getBounds(), target = (screen.getAllDisplays().find(display => display.id !== primary.id) ?? primary).bounds;
             return bounds.width === target.width && bounds.height === target.height;
         })).toBe(true);
-        await page.locator('#setup-operator').click(); await expect(page.locator('#operator')).toBeVisible();
-        await expect(page.locator('#display option')).not.toHaveCount(0);
-        expect(await page.evaluate(() => window.player.settings({ arbitraryFile: 'C:/secret' }))).toMatchObject({ ok: false, error: 'settings_invalid' });
+        expect(await settings.evaluate(() => window.player.settings({ arbitraryFile: 'C:/secret' }))).toMatchObject({ ok: false, error: 'settings_invalid' });
+        const closed = settings.waitForEvent('close');
+        await settings.getByRole('button', { name: 'Close', exact: true }).click();
+        await closed;
+        await expect(page.locator('#open-settings')).toBeVisible();
+        await page.locator('#open-settings').click();
+        await expect((await settingsPage(application)).locator('#setup')).toBeVisible();
         const denied = await page.evaluate(async () => { try { return await fetch('https://example.com').then(() => false); } catch { return true; } }); expect(denied).toBe(true);
+    } finally { await application?.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('automatic playback prefers an extended display and settings follow the other monitor', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'cms-player-displays-'));
+    const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+    let application;
+    try {
+        application = await electron.launch({ executablePath, args: ['.', '--smoke-test', '--test-data-dir=' + directory], cwd: process.cwd(), env });
+        const page = await application.firstWindow(), settings = await settingsPage(application);
+        // Model two logical monitors within the real desktop so Electron can move both hidden windows.
+        const { primary, extended } = await application.evaluate(({ screen }) => {
+            const original = screen.getPrimaryDisplay();
+            const bounds = original.bounds;
+            const split = Math.floor(bounds.width / 2);
+            const primaryBounds = { ...bounds, width: split };
+            const extendedBounds = { ...bounds, x: bounds.x + split, width: bounds.width - split };
+            const primary = { ...original, bounds: primaryBounds, workArea: primaryBounds, size: primaryBounds };
+            const extended = { ...original, id: original.id + 1, label: 'Extended test display', bounds: extendedBounds, workArea: extendedBounds, size: extendedBounds };
+            screen.getPrimaryDisplay = () => primary;
+            screen.getAllDisplays = () => [primary, extended];
+            globalThis.setExtendedDisplayConnected = connected => {
+                screen.getAllDisplays = () => connected ? [primary, extended] : [primary];
+                screen.emit(connected ? 'display-added' : 'display-removed', {}, extended);
+            };
+            globalThis.setExtendedDisplayConnected(true);
+            return { primary, extended };
+        });
+        const playbackMonitor = () => page.evaluate(async () => (await window.player.status()).value.playbackDisplayId);
+        const windowsOn = (output, operator) => application.evaluate(({ BrowserWindow }, targets) => Object.fromEntries(
+            BrowserWindow.getAllWindows().map(win => {
+                const pathname = new URL(win.webContents.getURL()).pathname;
+                const bounds = win.getBounds(), target = targets[pathname];
+                return [pathname, bounds.x >= target.x && bounds.x + bounds.width <= target.x + target.width];
+            })
+        ), { '/index.html': output.bounds, '/settings.html': operator.bounds });
+        await expect.poll(playbackMonitor).toBe(extended.id);
+        await expect(settings.locator('#display-hint')).toContainText('Extended test display');
+        const positioned = { '/index.html': true, '/settings.html': true };
+        await expect.poll(() => windowsOn(extended, primary)).toEqual(positioned);
+
+        const saveDisplay = async value => {
+            await settings.locator('#display').selectOption(value);
+            await settings.getByRole('button', { name: 'Save settings' }).click();
+        };
+        await saveDisplay('primary');
+        await expect.poll(playbackMonitor).toBe(primary.id);
+        await expect.poll(() => windowsOn(primary, extended)).toEqual(positioned);
+        await saveDisplay(String(extended.id));
+        await expect.poll(playbackMonitor).toBe(extended.id);
+        await application.evaluate(() => globalThis.setExtendedDisplayConnected(false));
+        await expect.poll(playbackMonitor).toBe(primary.id);
+        await expect(settings.locator('#display option:checked')).toHaveText('Saved display unavailable (using primary)');
+        await application.evaluate(() => globalThis.setExtendedDisplayConnected(true));
+        await expect.poll(playbackMonitor).toBe(extended.id);
+        expect(JSON.parse(await readFile(path.join(directory, 'settings.json'), 'utf8')).displayId).toBe(extended.id);
     } finally { await application?.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -60,12 +132,12 @@ test('real Windows fullscreen playback, scaling, pairing, restart persistence an
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
     const launch = () => electron.launch({ executablePath, args: ['.', '--allow-localhost-http', '--test-data-dir=' + directory], cwd: process.cwd(), env });
-    const fullscreen = application => application.evaluate(({ BrowserWindow, screen }) => {
-        const win = BrowserWindow.getAllWindows()[0];
-        const target = screen.getPrimaryDisplay().bounds;
+    const fullscreen = (application, displayId) => application.evaluate(({ BrowserWindow, screen }, id) => {
+        const win = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith('/index.html'));
+        const target = screen.getAllDisplays().find(display => display.id === id).bounds;
         return win.isFullScreen()
             && JSON.stringify(win.getContentBounds()) === JSON.stringify(target);
-    });
+    }, displayId);
     const canvasCoversScreen = page => page.locator('#canvas').evaluate(canvas => {
         const { left, top, right, bottom, width, height } = canvas.getBoundingClientRect();
         return left <= 1 && top <= 1 && right >= innerWidth - 1 && bottom >= innerHeight - 1
@@ -74,10 +146,14 @@ test('real Windows fullscreen playback, scaling, pairing, restart persistence an
     let application;
     try {
         application = await launch(); let page = await application.firstWindow();
-        await page.locator('#origin').fill('http://127.0.0.1:' + server.address().port); await page.locator('#code').fill('A'.repeat(20)); await page.locator('#activate').click();
-        await expect(page.locator('#setup')).toBeHidden();
+        let settings = await settingsPage(application);
+        await settings.locator('#origin').fill('http://127.0.0.1:' + server.address().port); await settings.locator('#code').fill('A'.repeat(20)); await settings.locator('#activate').click();
+        await expect(settings.locator('#setup')).toBeHidden();
+        await settings.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect.poll(() => settings.isClosed()).toBe(true);
+        const displayId = await page.evaluate(async () => (await window.player.status()).value.playbackDisplayId);
         await expect.poll(() => page.evaluate(() => document.querySelector('#canvas img')?.naturalWidth ?? 0)).toBe(1);
-        await expect.poll(() => fullscreen(application)).toBe(true);
+        await expect.poll(() => fullscreen(application, displayId)).toBe(true);
         await expect.poll(() => canvasCoversScreen(page)).toBe(true);
         await expect(page.locator('#connection')).toBeHidden();
         expect(await page.locator('#canvas img').evaluate(el=>el.style.transform)).toBe('translate(20%, -10%) scale(2)');
@@ -85,37 +161,44 @@ test('real Windows fullscreen playback, scaling, pairing, restart persistence an
         expect(await page.evaluate(async () => JSON.stringify((await window.player.status()).value).includes('dvc_'))).toBe(false);
         await expect.poll(() => heartbeat).toBeGreaterThan(0);
         await application.evaluate(({ BrowserWindow }) => {
-            const win = BrowserWindow.getAllWindows()[0];
+            const win = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith('/index.html'));
             win.focus();
             win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'O', modifiers: ['control', 'alt'] });
             win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'O', modifiers: ['control', 'alt'] });
         });
-        await expect(page.locator('#operator')).toBeVisible();
-        await expect(page.locator('#display')).toHaveValue('');
-        await page.locator('#canvas-fit').selectOption('contain');
-        await page.locator('#kiosk').check();
-        await page.getByRole('button', { name: 'Save settings' }).click();
+        settings = await settingsPage(application);
+        await expect(settings.locator('#operator')).toBeVisible();
+        await expect(settings.locator('#display')).toHaveValue('auto');
+        expect(await application.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith('/settings.html'));
+            return win.isFullScreen();
+        })).toBe(false);
+        await settings.locator('#canvas-fit').selectOption('contain');
+        await settings.locator('#kiosk').check();
+        await settings.getByRole('button', { name: 'Save settings' }).click();
         await expect(page.locator('#screen')).toHaveAttribute('data-canvas-fit', 'contain');
         await expect.poll(() => page.locator('#canvas').evaluate(canvas => {
             const { width, height } = canvas.getBoundingClientRect();
             const expectedWidth = Math.min(innerWidth, innerHeight * 1080 / 1920);
             return Math.abs(width - expectedWidth) < 1 && Math.abs(height - expectedWidth * 1920 / 1080) < 1;
         })).toBe(true);
-        const isMinimizable = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimizable());
+        const isMinimizable = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('/index.html')).isMinimizable());
         await expect.poll(isMinimizable).toBe(false);
-        await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-        await expect.poll(() => fullscreen(application)).toBe(true);
-        await page.locator('#kiosk').uncheck();
-        await page.getByRole('button', { name: 'Save settings' }).click();
+        await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('/index.html')).close());
+        await expect.poll(() => fullscreen(application, displayId)).toBe(true);
+        await settings.locator('#kiosk').uncheck();
+        await settings.getByRole('button', { name: 'Save settings' }).click();
         await expect.poll(isMinimizable).toBe(true);
-        await expect.poll(() => fullscreen(application)).toBe(true);
+        await expect.poll(() => fullscreen(application, displayId)).toBe(true);
         await application.close(); application = await launch(); page = await application.firstWindow();
-        await expect(page.locator('#setup')).toBeHidden();
+        await expect.poll(() => page.evaluate(async () => (await window.player.status()).value.configured)).toBe(true);
         await expect.poll(() => page.evaluate(() => document.querySelector('#canvas img')?.naturalWidth ?? 0)).toBe(1);
         await expect(page.locator('#screen')).toHaveAttribute('data-canvas-fit', 'contain');
-        revoked = true; await page.evaluate(() => window.player.sync());
+        await page.evaluate(() => window.player.openSettings());
+        settings = await settingsPage(application);
+        revoked = true; await settings.evaluate(() => window.player.sync());
         await expect.poll(() => page.evaluate(async () => (await window.player.status()).value.playback.state)).toBe('reactivation_required');
-        await expect(page.locator('#setup')).toBeVisible();
+        await expect(settings.locator('#setup')).toBeVisible();
     } catch (error) {
         if (application) { const page = await application.firstWindow(); await testInfo.attach('safe-player-status', { body: JSON.stringify(await page.evaluate(() => window.player.status())), contentType: 'application/json' }); }
         throw error;
@@ -234,17 +317,18 @@ test('a closed media connection resumes without replacing the current playlist e
     let application;
     try {
         application = await electron.launch({ executablePath, args: ['.', '--allow-localhost-http', '--test-data-dir=' + directory], cwd: process.cwd(), env });
-        const page = await application.firstWindow();
-        await page.locator('#origin').fill('http://127.0.0.1:' + server.address().port);
-        await page.locator('#code').fill('A'.repeat(20));
-        await page.locator('#activate').click();
-        await expect(page.locator('#activation-error')).toHaveText('redirect rejected');
+        const page = await application.firstWindow(), settings = await settingsPage(application);
+        await settings.locator('#origin').fill('http://127.0.0.1:' + server.address().port);
+        await settings.locator('#code').fill('A'.repeat(20));
+        await settings.locator('#activate').click();
+        await expect(settings.locator('#activation-error')).toHaveText('redirect rejected');
         expect(redirectedRequests).toBe(0);
-        await page.locator('#code').fill('A'.repeat(20));
-        await page.locator('#activate').click();
+        await settings.locator('#code').fill('A'.repeat(20));
+        await settings.locator('#activate').click();
         await expect.poll(() => page.locator('#canvas img').evaluate(node => node.naturalWidth)).toBe(1);
         offered = next;
-        await page.evaluate(() => window.player.sync());
+        await settings.evaluate(() => window.player.sync());
+        await settings.getByRole('button', { name: 'Close', exact: true }).click();
         await expect.poll(() => Boolean(slowFile && fastFileSent)).toBe(true);
         const fastBlob = path.join(directory, 'content', 'blobs', next.media[1].checksum.value);
         await expect.poll(async () => (await readFile(fastBlob).catch(() => Buffer.alloc(0))).equals(clip)).toBe(true);

@@ -5,6 +5,7 @@ import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { manifest, publicId, token } from '../tests/fixtures.js';
+import { settingsPage } from '../tests/settings-window.js';
 import { summarizeJournal } from './soak-metrics.js';
 
 // Isolated mock Device, local mock API and known test media only. Never attaches to an operator Player.
@@ -44,7 +45,8 @@ const launch=()=>electron.launch({args:['.','--smoke-test','--allow-localhost-ht
 try {
     await listen(0); const port=server.address().port;
     application=await launch();let window=await application.firstWindow();
-    await window.locator('#origin').fill('http://127.0.0.1:'+port);await window.locator('#code').fill('A'.repeat(20));await window.locator('#activate').click();
+    const settings=await settingsPage(application);
+    await settings.locator('#origin').fill('http://127.0.0.1:'+port);await settings.locator('#code').fill('A'.repeat(20));await settings.locator('#activate').click();
     await poll(()=>window.evaluate(()=>{const v=document.querySelector('#canvas video'),img=document.querySelector('#canvas img');return !!v?.videoWidth && (v.getVideoPlaybackQuality().totalVideoFrames>0) && img?.naturalWidth>0;}));
     await poll(()=>window.evaluate(()=>{const v=document.querySelector('#canvas video')?.parentElement?.getBoundingClientRect(),i=document.querySelector('#canvas img')?.parentElement?.getBoundingClientRect();return !!v && !!i && v.width>0 && i.width>0 && Math.abs(v.right-i.left)<1;}));
     await poll(()=>window.evaluate(async()=>{const v=document.querySelector('#canvas video');if(!v || v.videoWidth!==320)return false;const before={time:v.currentTime,frames:v.getVideoPlaybackQuality().totalVideoFrames};await new Promise(r=>setTimeout(r,150));return v.isConnected && v.currentTime>before.time && v.getVideoPlaybackQuality().totalVideoFrames>before.frames;}));

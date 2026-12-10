@@ -4,6 +4,7 @@ import { mkdtemp, rm, readFile, realpath, access, readdir, stat } from 'node:fs/
 import { randomBytes, createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import path from 'node:path';import os from 'node:os';
+import { settingsPage } from '../settings-window.js';
 // Traces can contain the temporary login credentials and activation code.
 test.use({ trace: 'off' });
 test('real Laravel localhost plus Windows Player offline restart quota upload and XLSX',async({},testInfo)=>{
@@ -27,7 +28,7 @@ test('real Laravel localhost plus Windows Player offline restart quota upload an
   if(createHash('sha256').update(video).digest('hex')!=='aa2786362e3d61646390ba23cb0639b6ae9c9f48b58a882a7622d94c8afe7fe1')throw Error('H264 fixture checksum mismatch');
   created=true;const data=fixture({action:'setup',video:video.toString('base64')});await start();let page=await launch();
   await application.evaluate(()=>{const original=globalThis.fetch;globalThis.__cmsNetwork=[];globalThis.fetch=async(...args)=>{const url=new URL(args[0]);try{const r=await Reflect.apply(original,globalThis,args);globalThis.__cmsNetwork.push({path:url.pathname,status:r.status,length:r.headers.get('content-length'),type:r.headers.get('content-type')});return r;}catch(error){globalThis.__cmsNetwork.push({path:url.pathname,error:error.code??error.name});throw error;}};});
-  await page.locator('#origin').fill(base);await page.locator('#code').fill(data.activation);await page.locator('#activate').click();
+  const settings=await settingsPage(application);await settings.locator('#origin').fill(base);await settings.locator('#code').fill(data.activation);await settings.locator('#activate').click();
   await expect.poll(()=>page.evaluate(()=>{const v=document.querySelector('#canvas video');return v?.videoWidth??0;}),{timeout:60000}).toBe(320);
   await expect.poll(()=>page.evaluate(()=>document.querySelector('#canvas img')?.naturalWidth??0)).toBe(1);
   const before=await page.evaluate(()=>{const v=document.querySelector('#canvas video');return {time:v.currentTime,frames:v.getVideoPlaybackQuality().totalVideoFrames};});
@@ -36,7 +37,7 @@ test('real Laravel localhost plus Windows Player offline restart quota upload an
   await expect.poll(async()=>(await localCounts())[data.ids.video]??0,{timeout:20000}).toBeGreaterThanOrEqual(1);
   await stop();await application.close();application=null;
   page=await launch();await expect.poll(async()=>(await localCounts())[data.ids.video]??0,{timeout:20000}).toBe(3);await expect.poll(async()=>(await localCounts())[data.ids.image]??0,{timeout:20000}).toBe(5);
-  await application.close();application=null;page=await launch();await expect.poll(()=>page.locator('#setup').isHidden()).toBe(true);await new Promise(r=>setTimeout(r,1800));expect((await localCounts())[data.ids.video]).toBe(3);expect((await localCounts())[data.ids.image]).toBe(5);
+  await application.close();application=null;page=await launch();await expect.poll(()=>page.evaluate(async()=>(await window.player.status()).value.configured)).toBe(true);await new Promise(r=>setTimeout(r,1800));expect((await localCounts())[data.ids.video]).toBe(3);expect((await localCounts())[data.ids.image]).toBe(5);
   await start();await page.evaluate(()=>window.player.reconnect());
   await expect.poll(()=>{const report=fixture({action:'inspect'});return report.counts.map(x=>Number(x.plays)).sort();},{timeout:45000}).toEqual([3,5]);
   await expect.poll(()=>fixture({action:'inspect'}).applied,{timeout:15000}).toBe(true);expect(fixture({action:'inspect'}).historyRevision).toBe(true);

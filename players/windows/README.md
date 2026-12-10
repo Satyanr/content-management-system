@@ -19,7 +19,9 @@ npm.cmd start -- --allow-localhost-http
 
 Enter `http://127.0.0.1:8000`. The packaged application rejects HTTP even with this flag. Production requires valid HTTPS; no certificate verification bypass is implemented.
 
-Press **Ctrl+Alt+O** for operator settings. The Player opens fullscreen on the selected display, and **Fill screen** scales the playlist to the display edges. A different playlist aspect ratio can crop the edges. Select **Show entire playlist** to keep every part visible, with black bars where needed. The panel also controls kiosk, auto-start, audio and the optional 6–12 digit PIN.
+By default the playlist opens fullscreen on an extended display, or on the primary display when only one display is connected. To choose a display, open **Player settings** from the Windows notification area or press **Ctrl+Alt+O** in the Player. Settings open in a separate window, on the primary monitor when the playlist is on an extended display. Under **Playlist display**, select **Automatic**, **Primary display**, or a specific monitor, then save. If a saved monitor is disconnected, playback moves to the primary display and returns when that monitor reconnects.
+
+**Fill screen** scales the playlist to the display edges. A different playlist aspect ratio can crop the edges. Select **Show entire playlist** to keep every part visible, with black bars where needed. Player settings also controls kiosk, auto-start, audio and the optional 6–12 digit PIN.
 
 PIN unlock lasts five minutes. Five failed attempts block access for one minute. When a PIN is set, restart, re-pair and manual sync require an unlock.
 
