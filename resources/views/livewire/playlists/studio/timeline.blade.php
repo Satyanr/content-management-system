@@ -17,7 +17,7 @@
             <button type="button" @click="muted = true; updateAudio(); playPlayback()" class="studio-button">{{ __('Play muted') }}</button>
             <button type="button" @click="muted = false; updateAudio(); playPlayback()" class="studio-button">{{ __('Enable Audio') }}</button>
         </div>
-        <p x-cloak x-show="playbackError" x-text="playbackError" class="text-xs text-red-700" role="alert"></p>
+        <div x-cloak x-show="playbackError" class="feedback feedback-error" role="alert"><x-studio-icon name="alert" /><span x-text="playbackError"></span></div>
     </div>
     <div x-show="timelineOpen" :style="{ height: {{ $inPreview ? '200' : 'timelineHeight' }} + 'px' }" class="overflow-auto border-t studio-rule"
         @scroll="timelineScroll = $el.scrollLeft; timelineViewport = $el.clientWidth">

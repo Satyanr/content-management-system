@@ -71,6 +71,27 @@ try {
     await page.getByText('Renamed Folder', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Upload', exact: true }).click();
     await page.getByText('Click or drag file to this area to upload', { exact: true }).waitFor();
+    const transfer = await page.evaluateHandle(bytes => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], 'drag-upload.mp4', { type: 'video/mp4' }));
+        return data;
+    }, Array.from(video));
+    const outsideDrop = await page.getByRole('heading', { name: 'Media Library' }).evaluate((heading, data) => {
+        return !heading.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    }, transfer);
+    assert.equal(outsideDrop, true, 'Dropping a file outside the upload area must not navigate');
+    const uploadZone = page.locator('[data-media-upload-zone]');
+    await uploadZone.dispatchEvent('dragenter', { dataTransfer: transfer });
+    assert.match(await uploadZone.getAttribute('class'), /ring-blue-500/);
+    await uploadZone.dispatchEvent('dragover', { dataTransfer: transfer });
+    const [upload] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/admin/media-assets/upload')),
+        uploadZone.dispatchEvent('drop', { dataTransfer: transfer }),
+    ]);
+    assert.ok(upload.ok(), `Dropped video returned HTTP ${upload.status()}`);
+    assert.equal((await upload.json()).uploaded[0].title, 'drag-upload');
+    await page.getByText('drag-upload.mp4', { exact: true }).waitFor();
+    assert.match(page.url(), /\/admin\/media-assets$/);
     await page.getByRole('button', { name: 'My Media', exact: true }).click();
     await folder.waitFor();
 

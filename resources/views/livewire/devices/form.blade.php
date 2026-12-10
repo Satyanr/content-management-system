@@ -3,7 +3,7 @@
     @if($showModal)
         <form wire:submit="save" class="max-h-[80vh] overflow-y-auto">
             <div class="space-y-4 p-5">
-                @if($errors->any())<p role="alert" class="text-sm text-red-600">{{ $errors->first() }}</p>@endif
+                <x-input-error :messages="$errors->first()" />
                 <x-cms.input label="{{ __('Nama perangkat') }}" name="form.name" wire:model="form.name" maxlength="150" required />
                 <x-cms.input label="{{ __('Deskripsi') }}" name="form.description" wire:model="form.description" maxlength="5000" />
                 <x-cms.input label="{{ __('Lokasi') }}" name="form.location" wire:model="form.location" maxlength="200" />

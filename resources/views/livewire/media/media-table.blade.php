@@ -1,4 +1,14 @@
-<div>
+<div x-data="{
+    isFileDrag(event) {
+        return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+    },
+    preventFileNavigation(event) {
+        if (!this.isFileDrag(event) || event.defaultPrevented) return;
+
+        event.preventDefault();
+        if (event.type === 'dragover') event.dataTransfer.dropEffect = 'none';
+    }
+}" x-on:dragover.window="preventFileNavigation" x-on:drop.window="preventFileNavigation">
     <x-cms.alert />
 
     @if ($storageCompany)
@@ -54,6 +64,8 @@
                     status: 'idle',
                     message: '',
                     xhr: null,
+                    dragDepth: 0,
+                    batchSequence: 0,
                 
                     maxUploadMb: 200,
                     maxFiles: 100,
@@ -82,7 +94,8 @@
                 
                     openFilePicker() {
                         if (this.uploading) {
-                            alert(@js(__('Please wait until current upload is finished.')));
+                            this.status = 'error';
+                            this.message = @js(__('Please wait until current upload is finished.'));
                             return;
                         }
                 
@@ -95,24 +108,38 @@
                     uploadedCount() {
                         return this.uploadItems.filter((item) => item.status === 'success').length;
                     },
+
+                    dragOver(event) {
+                        if (!this.isFileDrag(event)) return;
+
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = this.uploading ? 'none' : 'copy';
+                    },
+
+                    dropFiles(event) {
+                        if (!this.isFileDrag(event)) return;
+
+                        event.preventDefault();
+                        this.dragDepth = 0;
+                        this.selectFiles(event.dataTransfer.files);
+                    },
                 
-                    selectFiles(event) {
-                        const selectedFiles = Array.from(event.target.files);
+                    selectFiles(files) {
+                        const selectedFiles = Array.from(files);
+
+                        if (!selectedFiles.length) return;
+                        if (this.uploading) {
+                            this.status = 'error';
+                            this.message = @js(__('Please wait until current upload is finished.'));
+                            return;
+                        }
                 
                         this.message = '';
                         this.progress = 0;
                 
-                        if (selectedFiles.length === 0) {
-                            return;
-                        }
-                
                         if (selectedFiles.length > this.maxFiles) {
                             this.status = 'error';
                             this.message = @js(__('Maximum upload is :count files.')).replace(':count', this.maxFiles);
-                
-                            alert(this.message);
-                
-                            event.target.value = '';
                             return;
                         }
                 
@@ -130,15 +157,11 @@
                             this.status = 'error';
                             this.message = @js(__('File terlalu besar. Maksimal :size MB per file.')).replace(':size', this.maxUploadMb);
                 
-                            alert(
-                                this.message + '\n\n' + fileNames
-                            );
-                
-                            event.target.value = '';
+                            this.message += '\n' + fileNames;
                             return;
                         }
                 
-                        const batchId = Date.now();
+                        const batchId = ++this.batchSequence;
                 
                         selectedFiles.forEach((file, index) => {
                             this.uploadItems.push({
@@ -153,13 +176,7 @@
                                 message: @js(__('Uploading media...'))
                             });
                         });
-                
-                        this.status = 'uploading';
-                        this.message = @js(__('Uploading media...'));
-                
-                        this.$nextTick(() => {
-                            this.uploadFiles(selectedFiles, batchId);
-                        });
+                        this.uploadFiles(selectedFiles, batchId);
                     },
                 
                     uploadFiles(files, batchId) {
@@ -253,8 +270,6 @@
                 
                                 return item;
                             });
-                
-                            alert(responseMessage);
                         };
                 
                         this.xhr.onerror = () => {
@@ -270,8 +285,6 @@
                 
                                 return item;
                             });
-                
-                            alert(this.message);
                         };
                 
                         this.xhr.onabort = () => {
@@ -323,10 +336,19 @@
                         $wire.setTab('my_media');
                         $wire.$refresh();
                     }
-                }" class="pt-8">
+                }" class="rounded-2xl pt-8" data-media-upload-zone
+                    x-bind:class="{ 'ring-2 ring-blue-500 ring-offset-4': dragDepth > 0 && !uploading }"
+                    x-on:dragenter="if (isFileDrag($event)) dragDepth++"
+                    x-on:dragleave="dragDepth = Math.max(0, dragDepth - 1)"
+                    x-on:dragover="dragOver"
+                    x-on:drop="dropFiles">
                     <input type="file" multiple x-ref="fileInput"
                         accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.mp4,.mov,.avi,.mpeg,.mpg,.wmv,.m4v,.pdf" class="hidden"
-                        x-on:change="selectFiles">
+                        x-on:change="selectFiles($event.target.files); $event.target.value = ''">
+
+                    <div x-cloak x-show="status === 'error' && message" class="feedback feedback-error mb-4" role="alert">
+                        <x-studio-icon name="alert" /><span class="whitespace-pre-line" x-text="message"></span>
+                    </div>
 
                     <template x-if="uploadItems.length === 0">
                         <div class="mx-auto max-w-6xl">
@@ -347,6 +369,10 @@
                                     {{ __('File will upload automatically after selected.') }}
                                 </p>
 
+                                <button type="button" class="workspace-button primary mt-4" x-on:click.stop="openFilePicker">
+                                    {{ __('Choose files') }}
+                                </button>
+
                                 <div
                                     class="pointer-events-none mt-10 grid max-w-4xl grid-cols-1 gap-8 text-left text-sm text-gray-600 md:grid-cols-2">
                                     <ul class="list-disc space-y-3 pl-5">
@@ -363,15 +389,12 @@
                                 </div>
                             </div>
 
-                            <div x-show="status === 'error'"
-                                class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-                                x-text="message"></div>
                         </div>
                     </template>
 
                     <template x-if="uploadItems.length > 0">
                         <div>
-                            <div class="mb-6 flex items-center justify-between">
+                            <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <h2 class="text-lg font-semibold text-gray-900">
                                         {{ __('Upload Media') }}
@@ -382,7 +405,7 @@
                                     </p>
                                 </div>
 
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" x-on:click="openFilePicker"
                                         class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         x-bind:disabled="uploading">
@@ -415,9 +438,9 @@
                             <div class="space-y-4">
                                 <template x-for="item in uploadItems" x-bind:key="item.id">
                                     <div
-                                        class="flex items-center gap-6 rounded-xl border border-gray-200 bg-white px-8 py-4 shadow-sm">
+                                        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-4 shadow-sm sm:gap-4 lg:flex lg:px-6">
                                         <div
-                                            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-3xl text-blue-600">
+                                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-2xl text-blue-600">
                                             <span x-text="item.icon"></span>
                                         </div>
 
@@ -427,7 +450,7 @@
                                             <div class="mt-1 text-xs text-gray-500" x-text="readableSize(item.size)"></div>
                                         </div>
 
-                                        <div class="flex w-[420px] items-center gap-5">
+                                        <div class="col-span-3 row-start-2 flex min-w-0 items-center lg:w-2/5">
                                             <template x-if="item.status === 'uploading'">
                                                 <div class="w-full">
                                                     <div class="mb-1 text-center text-sm text-gray-900"
@@ -454,8 +477,9 @@
                                             </template>
 
                                             <template x-if="item.status === 'error'">
-                                                <div class="w-full rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700"
-                                                    x-text="item.message"></div>
+                                                <div class="feedback feedback-error w-full" role="alert">
+                                                    <x-studio-icon name="alert" /><span x-text="item.message"></span>
+                                                </div>
                                             </template>
 
                                             <template x-if="item.status === 'cancelled'">
@@ -466,7 +490,7 @@
                                         </div>
 
                                         <button type="button" x-on:click="removeItem(item.id)"
-                                            class="flex h-10 w-10 shrink-0 items-center justify-center text-4xl leading-none text-gray-500 hover:text-red-600"
+                                            class="col-start-3 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center text-4xl leading-none text-gray-500 hover:text-red-600"
                                             title="{{ __('Keluarkan') }}">
                                             ×
                                         </button>
@@ -529,11 +553,7 @@
                             class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                             autofocus>
 
-                        @error('newFolderName')
-                            <p class="mt-1 text-sm text-red-600">
-                                {{ $message }}
-                            </p>
-                        @enderror
+                        <x-input-error class="mt-2" :messages="$errors->first('newFolderName')" />
                     </div>
 
                     <div class="flex gap-2">
@@ -892,11 +912,7 @@
                     <input type="text" wire:model="renameFolderName" wire:keydown.enter="renameFolder"
                         class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" autofocus>
 
-                    @error('renameFolderName')
-                        <p class="mt-2 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
+                    <x-input-error class="mt-2" :messages="$errors->first('renameFolderName')" />
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
@@ -950,11 +966,7 @@
                     <input type="text" wire:model="renameMediaTitle" wire:keydown.enter="renameMedia"
                         class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" autofocus>
 
-                    @error('renameMediaTitle')
-                        <p class="mt-2 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
+                    <x-input-error class="mt-2" :messages="$errors->first('renameMediaTitle')" />
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">

@@ -169,7 +169,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', strtolower((string) parse_url(env('APP_URL', ''), PHP_URL_SCHEME)) === 'https'),
 
     /*
     |--------------------------------------------------------------------------

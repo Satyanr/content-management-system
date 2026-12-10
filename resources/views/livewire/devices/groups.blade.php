@@ -1,6 +1,6 @@
 <x-cms.card title="{{ __('Grup Perangkat') }}" subtitle="Gunakan grup untuk mengelompokkan perangkat. Jadwal masih berlaku untuk seluruh perusahaan.">
     @can('devices.create')<x-cms.button wire:click="createGroup" class="mb-4">{{ __('+ Buat Grup') }}</x-cms.button>@endcan
-    @if($errors->any() && !$showModal && !$showGroupModal)<p class="mb-3 text-sm text-red-600">{{ $errors->first() }}</p>@endif
+    @if (!$showModal && !$showGroupModal)<x-input-error class="mb-3" :messages="$errors->first()" />@endif
     <div class="grid gap-3 lg:grid-cols-2">
         @forelse($groups as $group)
             <div wire:key="device-group-{{ $group->id }}" class="rounded-lg border border-gray-200 p-4">

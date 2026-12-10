@@ -1,6 +1,6 @@
 <div>
     <x-cms.alert />
-    @error('schedule')<p class="mb-4 rounded bg-red-50 p-3 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+    <x-input-error class="mt-2" :messages="$errors->first('schedule')" />
     <div wire:loading class="mb-3 text-sm text-blue-600" role="status">{{ __('Updating Scheduler...') }}</div>
     @if (!$company)
         <x-cms.card><p class="text-amber-700">{{ __('Pilih workspace perusahaan untuk melihat atau mengelola jadwal.') }}</p></x-cms.card>
@@ -26,7 +26,7 @@
                     <x-cms.input aria-label="{{ __('Periksa tanggal dan waktu lokal') }}" type="datetime-local" wire:model="probeTime" name="probeTime" required />
                     <x-cms.button type="submit" wire:loading.attr="disabled">{{ __('Resolve') }}</x-cms.button>
                 </form>
-                @error('probeTime')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                <x-input-error class="mt-2" :messages="$errors->first('probeTime')" />
                 @if ($at)
                     <div class="mt-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-900">
                         <p class="font-semibold">{{ $playing?->playlist->name ?? __('Tidak ada Playlist terjadwal') }}</p>

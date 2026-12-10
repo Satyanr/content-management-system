@@ -38,7 +38,8 @@ new #[Layout('layouts.guest')] class extends Component
         {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
     </div>
 
-    <form wire:submit="confirmPassword">
+    <form method="post" wire:submit="confirmPassword">
+        @csrf
         <!-- Password -->
         <div>
             <x-input-label for="password" :value="__('Password')" />

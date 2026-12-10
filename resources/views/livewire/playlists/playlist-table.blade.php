@@ -102,14 +102,14 @@
                             <input type="text" wire:model="name" maxlength="150" required
                                 class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                                 placeholder="{{ __('Contoh: Promosi Lobi') }}" />
-                            @error('name') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            <x-input-error class="mt-2" :messages="$errors->first('name')" />
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium text-gray-700">{{ __('Deskripsi') }}</label>
                             <textarea wire:model="description" rows="2"
                                 class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                                 placeholder="{{ __('Opsional') }}"></textarea>
-                            @error('description') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            <x-input-error class="mt-2" :messages="$errors->first('description')" />
                         </div>
 
                         <div>
@@ -128,20 +128,20 @@
                                 <label class="mb-1 block text-sm font-medium text-gray-700">{{ __('Width (px)') }}</label>
                                 <input type="number" min="64" max="16384" wire:model="canvasWidth" required
                                     class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" />
-                                @error('canvasWidth') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                                <x-input-error class="mt-2" :messages="$errors->first('canvasWidth')" />
                             </div>
                             <div>
                                 <label class="mb-1 block text-sm font-medium text-gray-700">{{ __('Height (px)') }}</label>
                                 <input type="number" min="64" max="16384" wire:model="canvasHeight" required
                                     class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" />
-                                @error('canvasHeight') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                                <x-input-error class="mt-2" :messages="$errors->first('canvasHeight')" />
                             </div>
                         </div>
                         <div class="flex items-center gap-3">
                             <label class="text-sm font-medium text-gray-700">{{ __('Warna latar') }}</label>
                             <input type="color" wire:model="backgroundColor" class="h-9 w-12 cursor-pointer rounded border border-gray-300" />
                             <span class="text-xs text-gray-500">{{ $backgroundColor }}</span>
-                            @error('backgroundColor') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+                            <x-input-error class="mt-2" :messages="$errors->first('backgroundColor')" />
                         </div>
                         <label class="inline-flex items-center gap-2 text-sm text-gray-700">
                             <input type="checkbox" wire:model="isActive" class="rounded border-gray-300 text-blue-600" />

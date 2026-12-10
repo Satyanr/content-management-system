@@ -2,6 +2,12 @@
 
 This is preparation only. Do not publish an endpoint until the owner authorizes the specific endpoint after the preflight below. Remote-device acceptance is **not yet passed**. Use only synthetic media, a separate demo company, accounts, devices, application key, storage and an empty demo database. Never point these instructions at the primary CMS database or the broken acceptance database account.
 
+## Using the web deployment archive
+
+1. Extract the archive into a fresh application directory and point the web server's document root at its `public/` subdirectory. The archive includes built Vite assets. Run `composer install --no-dev --optimize-autoloader --no-interaction` on the server and use `composer check-platform-reqs --no-dev` to check its PHP version and extensions.
+2. Create a server-specific `.env` from `.env.example` before setting up accounts or running migrations. Apply the production settings below, generate a unique key with `php artisan key:generate`, and run `php artisan migrate --force` on the empty test database. Provision test accounts with unique passwords before opening access. The default `DatabaseSeeder` creates a development account with a known password.
+3. Give the PHP worker write access to `storage/` and `bootstrap/cache/`. Keep uploaded media in Laravel's private storage. Configure the reverse proxy body limit and PHP's `post_max_size` for the intended request size including multipart overhead. To accept a batch of 100 files or a file up to 200 MiB, align `max_file_uploads` and `upload_max_filesize` with those limits. Verify a small video upload and playback through the test origin before raising limits for larger batches.
+
 ## Option 1: Tailscale Funnel (recommended for a short test)
 
 Funnel makes the endpoint public, not private to the tailnet. It requires an eligible Tailscale account, MagicDNS, HTTPS and Funnel enabled in tailnet policy; it uses a `*.ts.net` hostname and has non-configurable bandwidth limits. Confirm current requirements and commands in [Tailscale Funnel documentation](https://tailscale.com/docs/features/tailscale-funnel) and [CLI reference](https://tailscale.com/docs/reference/tailscale-cli/funnel). Obtain the intended node hostname before setting APP_URL. Account or policy changes and publication require the responsible owner's action.

@@ -29,6 +29,7 @@
                 {{ $slot }}
             </main>
         </div>
+        <x-livewire-error-dialog />
         @livewireScriptConfig
     </body>
 </html>

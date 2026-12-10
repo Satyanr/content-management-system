@@ -9,14 +9,14 @@ new #[Layout('layouts.guest')] class extends Component
 {
     public LoginForm $form;
 
-    /**
-     * Handle an incoming authentication request.
-     */
     public function login(): void
     {
-        $this->validate();
-
-        $this->form->authenticate();
+        try {
+            $this->validate();
+            $this->form->authenticate();
+        } finally {
+            $this->form->reset('password');
+        }
 
         Session::regenerate();
 
@@ -24,48 +24,37 @@ new #[Layout('layouts.guest')] class extends Component
     }
 }; ?>
 
-<div>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+<div class="login-form">
+    <span class="site-icon"><x-studio-icon name="shield" /></span>
+    <h1>{{ __('Log in') }}</h1>
+    <p>{{ __('Gunakan akun perusahaan Anda untuk membuka CMS.') }}</p>
+    <x-auth-session-status class="mt-3" :status="session('status')" />
 
-    <form wire:submit="login">
-        <!-- Email Address -->
+    <form method="post" wire:submit="login">
+        @csrf
         <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input wire:model="form.email" id="email" class="block mt-1 w-full" type="email" name="email" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
+            <label class="login-label" for="email">{{ __('Email') }}</label>
+            <input class="login-input" wire:model="form.email" id="email" type="email" name="email" required autocomplete="username"
+                @error('form.email') aria-invalid="true" aria-describedby="email-error" @enderror>
+            <x-input-error id="email-error" :messages="$errors->get('form.email')" class="mt-2" />
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input wire:model="form.password" id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
+        <div>
+            <label class="login-label" for="password">{{ __('Password') }}</label>
+            <input class="login-input" wire:model="form.password" id="password" type="password" name="password" required autocomplete="current-password"
+                @error('form.password') aria-invalid="true" aria-describedby="password-error" @enderror>
+            <x-input-error id="password-error" :messages="$errors->get('form.password')" class="mt-2" />
         </div>
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember" class="inline-flex items-center">
-                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800" name="remember">
-                <span class="ms-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Remember me') }}</span>
+        <div class="login-options">
+            <label for="remember">
+                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded border-gray-400" name="remember">
+                {{ __('Remember me') }}
             </label>
+            <a class="site-text-link" href="{{ route('password.request') }}" wire:navigate>{{ __('Forgot your password?') }}</a>
         </div>
-
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800" href="{{ route('password.request') }}" wire:navigate>
-                    {{ __('Forgot your password?') }}
-                </a>
-            @endif
-
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
-        </div>
+        <button type="submit" class="site-button site-button-accent" wire:loading.attr="disabled" wire:target="login">
+            {{ __('Log in') }} <x-studio-icon name="arrow" />
+        </button>
     </form>
 </div>

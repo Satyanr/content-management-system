@@ -1,7 +1,8 @@
 @props(['status'])
 
 @if ($status)
-    <div {{ $attributes->merge(['class' => 'font-medium text-sm text-green-600 dark:text-green-400']) }}>
-        {{ $status }}
+    <div role="status" {{ $attributes->class('feedback feedback-success') }}>
+        <x-studio-icon name="check" />
+        <p>{{ $status }}</p>
     </div>
 @endif

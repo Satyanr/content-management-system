@@ -25,8 +25,8 @@
             <p class="text-xs studio-muted">{{ __('Tiap Window mengulang urutan medianya sendiri. Jika ada beberapa Page, Studio beralih setelah semua Window menyelesaikan putaran pertama.') }}</p>
         </fieldset>
     @endif
-    @if ($errors->any()) <p class="text-sm text-red-700" role="alert">{{ $errors->first() }}</p> @endif
-    <p x-show="error" x-text="error" class="text-sm text-red-700" role="alert"></p>
+    <x-input-error :messages="$errors->first()" />
+    <div x-show="error" class="feedback feedback-error" role="alert"><x-studio-icon name="alert" /><span x-text="error"></span></div>
     @can('playlists.edit') <button type="submit" wire:loading.attr="disabled" :disabled="busy || !!gesture" class="studio-button w-full justify-center primary"><x-studio-icon name="save" />{{ __('Simpan Pengaturan') }}</button> @endcan
 </form>
 </dialog>

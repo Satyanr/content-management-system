@@ -26,7 +26,8 @@ $code = 'PHF-'.strtoupper($tag);
 if ($input['action'] === 'cleanup') {
     foreach (Company::whereIn('code', [$code, $code.'B'])->get() as $company) {
         foreach (MediaAsset::where('company_id', $company->id)->get() as $asset) {
-            if (str_starts_with($asset->path, 'testing/preview-hotfix/'.$tag.'/')) {
+            if (str_starts_with($asset->path, 'testing/preview-hotfix/'.$tag.'/')
+                || str_starts_with($asset->path, 'companies/'.$company->id.'/media/')) {
                 Storage::disk('local')->delete($asset->path);
             }
         }

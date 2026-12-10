@@ -38,6 +38,8 @@ test('users can not authenticate with invalid password', function () {
 
     $component
         ->assertHasErrors()
+        ->assertSet('form.password', '')
+        ->assertSeeHtml('aria-describedby="email-error"')
         ->assertNoRedirect();
 
     $this->assertGuest();

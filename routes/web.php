@@ -27,7 +27,12 @@ Route::post('/language', function (Request $request) {
     $locale = $request->input('locale');
     abort_unless(is_string($locale) && isset(SetWebsiteLocale::LANGUAGES[$locale]), 422);
 
-    return back()->withCookie(Cookie::make(SetWebsiteLocale::COOKIE, $locale, 60 * 24 * 365));
+    $previous = url()->previous();
+    $destination = str_starts_with($previous, $request->getSchemeAndHttpHost().'/')
+        ? $previous
+        : route('home', absolute: false);
+
+    return redirect($destination)->withCookie(Cookie::make(SetWebsiteLocale::COOKIE, $locale, 60 * 24 * 365));
 })->name('website.language');
 
 Route::get('/', function () {
@@ -42,7 +47,12 @@ Route::get('/', function () {
     $downloadChecksum = $downloadUrl && is_string($checksum) && preg_match('/\A[0-9a-f]{64}\z/i', $checksum)
         ? strtoupper($checksum) : null;
 
-    return view('welcome', compact('downloadUrl', 'downloadChecksum'));
+    $email = config('website.pricing_contact_email');
+    $pricingContact = is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)
+        ? str_replace('%40', '@', rawurlencode($email))
+        : null;
+
+    return view('welcome', compact('downloadUrl', 'downloadChecksum', 'pricingContact'));
 })->name('home');
 
 Route::middleware(['auth', 'verified', 'cms.maintenance', 'permission:dashboard.view', 'login.activity', 'company.active'])

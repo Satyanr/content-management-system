@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateDevice;
+use App\Http\Middleware\BrowserSecurityHeaders;
 use App\Http\Middleware\CheckCmsMaintenance;
 use App\Http\Middleware\CheckCompanyActive;
 use App\Http\Middleware\DeviceApiContext;
@@ -25,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts(at: fn () => config('demo.trust_host')
             ? ['^'.preg_quote((string) parse_url(config('app.url'), PHP_URL_HOST), '/').'$']
             : ['.*'], subdomains: false);
-        $middleware->prepend(ProtectLegacyMediaStorage::class);
+        $middleware->prepend([BrowserSecurityHeaders::class, ProtectLegacyMediaStorage::class]);
         $middleware->prependToPriorityList(ThrottleRequests::class, DeviceRequestGuard::class);
         $middleware->prependToPriorityList(DeviceRequestGuard::class, DeviceApiContext::class);
         $middleware->alias([
@@ -43,13 +44,17 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (Throwable $exception, Request $request) {
-            if ($request->is('api/device/*')) {
+            if ($request->is('api/device', 'api/device/*')) {
                 return DeviceApiContext::exceptionResponse($exception, $request);
+            }
+
+            if (! $request->is('api', 'api/*')) {
+                SetWebsiteLocale::apply($request, encrypted: ! $request->hasSession());
             }
 
             return null;
         });
         $exceptions->dontFlash(['activation_code', 'credential', 'token', 'token_hash', 'code_hash']);
-        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api', 'api/*'));
     })
     ->create();

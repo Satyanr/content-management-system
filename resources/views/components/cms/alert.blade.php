@@ -1,11 +1,10 @@
 @if (session()->has('success'))
-    <div class="mb-4 p-4 text-sm text-green-800 rounded-lg bg-green-50">
-        {{ session('success') }}
+    <div role="status" class="feedback feedback-success mb-4">
+        <x-studio-icon name="check" />
+        <p>{{ session('success') }}</p>
     </div>
 @endif
 
 @if (session()->has('error'))
-    <div class="mb-4 p-4 text-sm text-red-800 rounded-lg bg-red-50">
-        {{ session('error') }}
-    </div>
+    <x-input-error class="mb-4" :messages="session('error')" />
 @endif

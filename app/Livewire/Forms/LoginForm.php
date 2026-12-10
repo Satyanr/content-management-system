@@ -32,6 +32,7 @@ class LoginForm extends Form
 
         if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {
             RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->ipThrottleKey());
 
             throw ValidationException::withMessages([
                 'form.email' => trans('auth.failed'),
@@ -46,13 +47,16 @@ class LoginForm extends Form
      */
     protected function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $seconds = max(
+            RateLimiter::tooManyAttempts($this->throttleKey(), 5) ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            RateLimiter::tooManyAttempts($this->ipThrottleKey(), 30) ? RateLimiter::availableIn($this->ipThrottleKey()) : 0,
+        );
+
+        if ($seconds === 0) {
             return;
         }
 
         event(new Lockout(request()));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
             'form.email' => trans('auth.throttle', [
@@ -68,5 +72,10 @@ class LoginForm extends Form
     protected function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->email).'|'.request()->ip());
+    }
+
+    protected function ipThrottleKey(): string
+    {
+        return 'login-ip:'.request()->ip();
     }
 }

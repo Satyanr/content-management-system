@@ -23,9 +23,9 @@
         </span>
         <span x-cloak x-show="dirty || zoneDirty || mediaDirty" class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">{{ __('Perubahan belum disimpan') }}</span>
         <span x-cloak x-show="busy" class="studio-accent">{{ __('Menyimpan perubahan...') }}</span>
-        <span x-cloak x-show="error" x-text="error" class="text-red-700" role="alert"></span>
+        <div x-cloak x-show="error" class="feedback feedback-error" role="alert"><x-studio-icon name="alert" /><span x-text="error"></span></div>
         <span x-cloak x-show="extentX > width || extentY > height" class="text-amber-900">{{ __('Ada Window di luar kanvas. Perbesar kanvas atau pindahkan Window.') }}</span>
-        @if ($errors->any()) <div role="alert" class="text-red-700">{{ $errors->first() }}</div> @endif
+        <x-input-error :messages="$errors->first()" />
     </div>
 
     @can('devices.view')

@@ -33,5 +33,5 @@
     @empty
         <p class="rounded-xl border border-dashed studio-rule studio-subtle p-3 text-xs studio-muted">{{ __('Belum ada Page.') }}</p>
     @endforelse
-    @error('pages') <p class="text-xs text-red-700" role="alert">{{ $message }}</p> @enderror
+    <x-input-error class="mt-2" :messages="$errors->first('pages')" />
 </div>

@@ -20,7 +20,7 @@
         </label>
     @endforeach
 </div>
-@error('ids')<p class="text-red-700">{{ $message }}</p>@enderror
+<x-input-error class="mt-2" :messages="$errors->first('ids')" />
 @can('devices.assign')<button type="button" wire:click="apply" wire:confirm="{{ __('Ganti Playlist utama pada perangkat terpilih dan tayangkan saat sinkronisasi berikutnya?') }}" class="rounded-lg bg-blue-600 px-5 py-3 text-white">{{ __('Terapkan / Tayangkan Sekarang') }}</button>@endcan
 <div><h2 class="font-medium">{{ __('Menggunakan Playlist ini') }}</h2><ul class="mt-3 space-y-2">@forelse($assigned as $device)<li><a class="text-blue-700" href="{{ route('admin.devices.show',$device->public_id) }}">{{ $device->name }}</a> <span class="text-xs text-slate-500">{{ $device->primary_playlist_id === $playlist->id ? ($device->reported_command_id === $device->playlist_command_id ? __('Utama - perintah dikonfirmasi Player') : __('Utama - menunggu sinkronisasi')) : __('Playlist yang terakhir dilaporkan Player (jadwal / override)') }}</span></li>@empty<li class="text-sm text-slate-500">{{ __('Belum ada perangkat yang memilih Playlist ini.') }}</li>@endforelse</ul></div>
 </div>

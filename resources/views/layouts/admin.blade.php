@@ -40,6 +40,7 @@
     @include('components.admin.footer')
     <x-cms.welcome-guide />
 
+    <x-livewire-error-dialog />
     @livewireScriptConfig
 </body>
 

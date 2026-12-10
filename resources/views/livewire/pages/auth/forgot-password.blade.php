@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -17,22 +18,13 @@ new #[Layout('layouts.guest')] class extends Component
             'email' => ['required', 'string', 'email'],
         ]);
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $this->only('email')
-        );
-
-        if ($status != Password::RESET_LINK_SENT) {
-            $this->addError('email', __($status));
-
-            return;
-        }
+        RateLimiter::attempt('password-reset-ip:'.request()->ip(), 10, function (): void {
+            Password::sendResetLink($this->only('email'));
+        });
 
         $this->reset('email');
 
-        session()->flash('status', __($status));
+        session()->flash('status', __('Jika email terdaftar, kami akan mengirim tautan untuk mengatur ulang kata sandi.'));
     }
 }; ?>
 
@@ -44,7 +36,8 @@ new #[Layout('layouts.guest')] class extends Component
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
-    <form wire:submit="sendPasswordResetLink">
+    <form method="post" wire:submit="sendPasswordResetLink">
+        @csrf
         <!-- Email Address -->
         <div>
             <x-input-label for="email" :value="__('Email')" />
