@@ -17,6 +17,22 @@
     font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
 }
 
+.site.landing {
+    --ink: #301c14;
+    --muted: #684d40;
+    --paper: #fffaf5;
+    --line: #ead9cb;
+    --accent: #b8420b;
+    --accent-hover: #9d3408;
+    --accent-foreground: #fff;
+    --accent-soft: #ffead8;
+    --focus: #d7652b;
+    --language-border: var(--line);
+    --language-color: var(--muted);
+    --language-active: var(--accent-soft);
+    --language-active-color: var(--ink);
+}
+
 .site *, .site *::before, .site *::after { box-sizing: border-box; }
 .site h1, .site h2, .site h3, .site p, .site figure { margin: 0; }
 .site img { display: block; max-width: 100%; }
@@ -67,6 +83,8 @@
 }
 .site-brand-mark { background: var(--ink); color: var(--accent); }
 .site-icon { background: #edf3dd; color: #34523c; font-size: 1.15rem; }
+.landing .site-brand-mark { background: var(--accent); color: var(--accent-foreground); }
+.landing .site-icon { background: var(--accent-soft); color: var(--accent); }
 .site-nav-links, .site-nav-actions, .site-actions {
     display: flex;
     flex-wrap: wrap;
@@ -92,10 +110,12 @@
 }
 .site .site-button-dark { color: white; background: var(--ink); }
 .site-button-dark:hover { background: #304438; }
-.site .site-button-accent { color: var(--ink); background: var(--accent); }
-.site-button-accent:hover { background: #cbe870; }
+.site .site-button-accent { color: var(--accent-foreground, var(--ink)); background: var(--accent); }
+.site-button-accent:hover { background: var(--accent-hover, #cbe870); }
 .site-button-outline { background: transparent; border-color: #c9d3c4; }
 .site-button-outline:hover { background: #eaf0e3; }
+.landing .site-button-outline { border-color: var(--line); }
+.landing .site-button-outline:hover { background: var(--accent-soft); }
 .site-button:disabled { cursor: wait; opacity: .7; }
 .site-text-link { font-size: .9rem; font-weight: 650; }
 
@@ -112,7 +132,7 @@
     font-weight: 800;
     letter-spacing: -.075em;
 }
-.hero-copy h1 em { display: block; font-style: normal; color: #3a6748; }
+.hero-copy h1 em { display: block; font-style: normal; color: var(--accent); }
 .hero-copy p {
     max-width: 32ch;
     margin-top: 1.4rem;
@@ -126,8 +146,8 @@
     isolation: isolate;
     overflow: hidden;
     border-radius: 1.4rem;
-    background: #142c2d;
-    box-shadow: 0 20px 45px #1a3a2922;
+    background: var(--ink);
+    box-shadow: 0 20px 45px #301c1422;
 }
 .hero-visual img { width: 100%; height: auto; aspect-ratio: 1.37; object-fit: cover; }
 .hero-visual figcaption {
@@ -141,11 +161,11 @@
     border: 1px solid #ffffff42;
     border-radius: .6rem;
     color: white;
-    background: #102821e8;
+    background: #301c14e8;
     font-size: .8rem;
     font-weight: 650;
 }
-.hero-visual figcaption svg { color: var(--accent); }
+.hero-visual figcaption svg { color: var(--accent-soft); }
 
 .landing-section { padding-block: clamp(2.75rem, 5vw, 4.75rem); }
 .features, .faq { border-top: 1px solid var(--line); }
@@ -157,7 +177,7 @@
 }
 .section-heading .site-kicker {
     margin-bottom: .55rem;
-    color: #43604a;
+    color: var(--accent);
     font-size: .76rem;
     font-weight: 750;
     letter-spacing: .12em;
@@ -179,15 +199,15 @@
 .feature-card .site-icon { margin-bottom: 1.25rem; }
 .feature-card h3, .setup h3, .pricing-card h3 { font-size: 1.12rem; font-weight: 750; letter-spacing: -.015em; }
 .feature-card p, .pricing-card p { margin-top: .45rem; color: var(--muted); font-size: .94rem; }
-.pricing-section { background: #172b23; color: #f8faef; }
+.pricing-section { background: var(--ink); color: var(--paper); }
 .pricing-grid, .download-grid, .faq {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: clamp(1.5rem, 6vw, 5rem);
 }
-.pricing-section h2 + p { color: #d4dfd4; }
-.pricing-card { background: #edf3df; color: var(--ink); border-color: transparent; }
+.pricing-section h2 + p { color: #f4d6c0; }
+.pricing-card { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
 .pricing-card h3 { font-size: clamp(1.2rem, 2.3vw, 1.65rem); }
 .pricing-card .site-button, .download-grid .site-button { margin-top: 1rem; }
 .download-grid .site-icon { margin-bottom: .75rem; }
@@ -206,7 +226,7 @@
 .checksum code { display: block; margin-top: .15rem; overflow-wrap: anywhere; }
 .setup ol { display: grid; gap: .7rem; margin: .8rem 0 0; padding-inline-start: 1.45rem; color: var(--muted); }
 .setup li { padding-inline-start: .25rem; }
-.setup li::marker { color: #3d704d; font-weight: 750; }
+.setup li::marker { color: var(--accent); font-weight: 750; }
 .faq { align-items: start; }
 .faq details { border-top: 1px solid var(--line); }
 .faq details:last-child { border-bottom: 1px solid var(--line); }

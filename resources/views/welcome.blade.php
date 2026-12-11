@@ -27,7 +27,7 @@
             </nav>
             <div class="site-nav-actions">
                 <x-website-language />
-                <a class="site-button site-button-dark" href="{{ route($accountRoute) }}">{{ $accountLabel }} <x-studio-icon name="arrow" /></a>
+                <a class="site-button site-button-accent" href="{{ route($accountRoute) }}">{{ $accountLabel }} <x-studio-icon name="arrow" /></a>
             </div>
         </div>
     </header>
@@ -79,7 +79,7 @@
                     <h3>{{ __('Penawaran untuk perusahaan') }}</h3>
                     <p>{{ __('Hubungi administrator untuk mendapatkan informasi harga dan pilihan paket.') }}</p>
                     @if ($pricingContact)
-                        <a class="site-button site-button-dark" href="mailto:{{ $pricingContact }}">{{ __('Minta penawaran') }} <x-studio-icon name="arrow" /></a>
+                        <a class="site-button site-button-accent" href="mailto:{{ $pricingContact }}">{{ __('Minta penawaran') }} <x-studio-icon name="arrow" /></a>
                     @endif
                 </article>
             </div>
