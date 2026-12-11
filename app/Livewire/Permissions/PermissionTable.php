@@ -8,6 +8,7 @@ use Spatie\Permission\Models\Permission;
 use Illuminate\Validation\Rule;
 use App\Services\PermissionService;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 
 class PermissionTable extends Component
 {
@@ -17,6 +18,7 @@ class PermissionTable extends Component
     public bool $showModal = false;
     public bool $isEdit = false;
 
+    #[Locked]
     public ?int $permissionId = null;
     public string $name = '';
 
@@ -27,6 +29,7 @@ class PermissionTable extends Component
 
     public function openModal(): void
     {
+        Gate::authorize('create', Permission::class);
         $this->resetForm();
         $this->showModal = true;
     }
@@ -44,10 +47,9 @@ class PermissionTable extends Component
 
     public function edit(int $id): void
     {
-        Gate::authorize('permissions.edit');
-
         $permission = Permission::query()->findOrFail($id);
 
+        Gate::authorize('update', $permission);
         $this->permissionId = $permission->id;
         $this->name = $permission->name;
         $this->isEdit = true;
@@ -56,7 +58,8 @@ class PermissionTable extends Component
 
     public function save(PermissionService $permissionService): void
     {
-        Gate::authorize($this->isEdit ? 'permissions.edit' : 'permissions.create');
+        $permission = $this->permissionId === null ? null : Permission::findOrFail($this->permissionId);
+        Gate::authorize($permission ? 'update' : 'create', $permission ?? Permission::class);
 
         $this->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('permissions', 'name')->where('guard_name', 'web')->ignore($this->permissionId)],
@@ -66,10 +69,9 @@ class PermissionTable extends Component
             'name' => $this->name,
         ];
 
-        $message = $this->isEdit ? 'Permission updated successfully.' : 'Permission created successfully.';
+        $message = $permission ? 'Permission updated successfully.' : 'Permission created successfully.';
 
-        if ($this->isEdit) {
-            $permission = Permission::findOrFail($this->permissionId);
+        if ($permission) {
             $permissionService->update($permission, $data);
         } else {
             $permissionService->create($data);
@@ -83,8 +85,6 @@ class PermissionTable extends Component
 
     public function delete(int $id, PermissionService $permissionService): void
     {
-        Gate::authorize('permissions.delete');
-
         $permission = Permission::query()->findOrFail($id);
 
         $permissionService->delete($permission);
@@ -94,6 +94,7 @@ class PermissionTable extends Component
 
     public function render()
     {
+        Gate::authorize('permissions.view');
         $permissions = Permission::query()
             ->when($this->search, function ($query) {
                 $query->where('name', 'like', '%' . $this->search . '%');

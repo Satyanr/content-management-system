@@ -21,7 +21,7 @@ class DeviceManifestService
         $from = $now->startOfHour();
         $until = $from->addHours(max(1, min(168, (int) config('player.horizon_hours', 72))));
         $resolver = app(ScheduleResolver::class);
-        $segments = $resolver->timeline($device->company_id, $from, $until);
+        $segments = $version === 1 ? $resolver->timeline($device->company_id, $from, $until) : [];
         $current = collect($segments)->first(fn ($segment) => $segment['start']->lte($now) && $segment['end']->gt($now));
         $schedule = $current['schedule'] ?? null;
         $scheduleData = fn ($s) => $s ? ['id' => $s->id, 'playlistId' => $s->playlist_id, 'name' => $s->name, 'priority' => $s->priority,
@@ -45,13 +45,16 @@ class DeviceManifestService
         $assets = $playlists->flatMap(fn ($p) => $p->pages->flatMap(fn ($page) => $page->zones->flatMap(fn ($zone) => $zone->items->pluck('mediaAsset'))))
             ->filter()->unique('id')->sortBy('id')->values();
         $media = $assets->map(fn ($asset) => app(DeviceMediaFile::class)->metadata($asset))->keyBy('id');
-        $layouts = $playlists->map(fn ($playlist) => app(PlaylistLayout::class)->serialize($playlist, function ($item, $zone) use ($media, $version, $device) {
+        $counters = $version === 2 ? app(DevicePlaybackCounter::class)->forItems($device, $playlists
+            ->flatMap(fn ($p) => $p->pages->flatMap(fn ($page) => $page->zones->flatMap(fn ($zone) => $zone->items->modelKeys())))
+            ->unique()->values()->all()) : [];
+        $layouts = $playlists->map(fn ($playlist) => app(PlaylistLayout::class)->serialize($playlist, function ($item, $zone) use ($media, $counters) {
             $asset = $item->mediaAsset;
             $file = $asset ? $media->get($asset->id) : null;
             $known = $asset?->duration ?: ($asset?->metadata['duration'] ?? null);
             $known = is_numeric($known) && is_finite((float) $known) && $known > 0 ? (float) $known : null;
 
-            $counter = $version === 2 ? app(DevicePlaybackCounter::class)->get($device, $item->id) : null;
+            $counter = $counters[$item->id] ?? null;
 
             return ($counter ? ['maxPlays' => $item->max_plays, 'counterEpoch' => $counter['counter_epoch'], 'completedCount' => (int) $counter['completed_count']] : []) + ['id' => $item->id, 'sort_order' => $item->sort_order, 'mediaId' => $asset?->id,
                 'mediaTransform' => MediaTransform::read($item->settings, $zone->fit_mode),
@@ -78,7 +81,7 @@ class DeviceManifestService
             $manifest['commandId'] = $device->playlist_command_id;
         }
         // Include candidate rules as well as winners so shadowed priority/range edits invalidate sync.
-        $rules = $resolver->eligible($device->company_id)->sortBy('id')->map($scheduleData)->values()->all();
+        $rules = $version === 1 ? $resolver->eligible($device->company_id)->sortBy('id')->map($scheduleData)->values()->all() : $devicePlan['rules'];
         $revisionManifest = $manifest;
         foreach ($revisionManifest['playlists'] as &$layout) {
             foreach ($layout['pages'] as &$page) {
@@ -90,7 +93,7 @@ class DeviceManifestService
             }
         }
         unset($layout,$page,$zone,$item);
-        $revisionData = ['manifest' => $revisionManifest, 'scheduleRules' => $version === 2 ? $devicePlan['rules'] : $rules];
+        $revisionData = ['manifest' => $revisionManifest, 'scheduleRules' => $rules];
         if ($version === 2) {
             $revisionData['playlistVersions'] = app(PlaylistDeviceSync::class)->versions($playlists, $device->company_id);
         }

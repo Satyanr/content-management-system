@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -13,8 +13,8 @@ use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+#[Hidden(['password', 'remember_token', 'mfa_secret', 'mfa_recovery_hashes', 'mfa_last_step'])]
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -28,7 +28,17 @@ class User extends Authenticatable
      */
     protected $fillable = ['company_id', 'name', 'email', 'password'];
 
-    public function company()
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'mfa_secret' => 'encrypted',
+            'mfa_recovery_hashes' => 'encrypted:array',
+            'mfa_last_step' => 'integer',
+        ];
+    }
+
+    public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }

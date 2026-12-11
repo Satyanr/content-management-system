@@ -8,6 +8,7 @@ use Livewire\WithPagination;
 use Spatie\Permission\Models\Permission;
 use App\Services\MenuService;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 
 class MenuTable extends Component
 {
@@ -17,6 +18,7 @@ class MenuTable extends Component
     public bool $showModal = false;
     public bool $isEdit = false;
 
+    #[Locked]
     public ?int $menuId = null;
     public ?int $parent_id = null;
     public string $title = '';
@@ -55,6 +57,7 @@ class MenuTable extends Component
     public function edit(int $id): void
     {
         Gate::authorize('menus.edit');
+        abort_unless(auth()->user()?->hasRole('super-admin'), 403);
 
         $menu = Menu::query()->findOrFail($id);
 

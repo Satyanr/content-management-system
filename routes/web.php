@@ -55,7 +55,7 @@ Route::get('/', function () {
     return view('welcome', compact('downloadUrl', 'downloadChecksum', 'pricingContact'));
 })->name('home');
 
-Route::middleware(['auth', 'verified', 'cms.maintenance', 'permission:dashboard.view', 'login.activity', 'company.active'])
+Route::middleware(['auth', 'auth.session', 'verified', 'cms.maintenance', 'permission:dashboard.view', 'company.active', 'cms.mfa', 'login.activity'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -65,13 +65,13 @@ Route::middleware(['auth', 'verified', 'cms.maintenance', 'permission:dashboard.
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::view('/profile', 'profile')->name('profile');
         Route::get('/users', [UserController::class, 'index'])
-            ->middleware('permission:users.view')
+            ->middleware(app()->environment('production') ? ['permission:users.view', 'password.confirm'] : ['permission:users.view'])
             ->name('users.index');
         Route::get('/roles', [RoleController::class, 'index'])
-            ->middleware('permission:roles.view')
+            ->middleware(app()->environment('production') ? ['permission:roles.view', 'password.confirm'] : ['permission:roles.view'])
             ->name('roles.index');
         Route::get('/permissions', [PermissionController::class, 'index'])
-            ->middleware('permission:permissions.view')
+            ->middleware(app()->environment('production') ? ['permission:permissions.view', 'password.confirm'] : ['permission:permissions.view'])
             ->name('permissions.index');
         Route::get('/menus', [MenuController::class, 'index'])
             ->middleware('permission:menus.view')
@@ -109,10 +109,10 @@ Route::middleware(['auth', 'verified', 'cms.maintenance', 'permission:dashboard.
             ->middleware('permission:media.view')
             ->name('media-assets.index');
         Route::post('/media-assets/upload', [MediaUploadController::class, 'store'])
-            ->middleware('permission:media.create')
+            ->middleware(['permission:media.create', 'throttle:cms-media-upload'])
             ->name('media-assets.upload');
         Route::get('/media-assets/{media}/stream', [MediaStreamController::class, 'show'])
-            ->middleware('permission:media.view')
+            ->middleware(['permission:media.view', 'throttle:cms-media-stream'])
             ->name('media-assets.stream');
     });
 

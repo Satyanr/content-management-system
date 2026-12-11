@@ -3,6 +3,7 @@
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -19,7 +20,10 @@ new #[Layout('layouts.guest')] class extends Component
             return;
         }
 
-        Auth::user()->sendEmailVerificationNotification();
+        $allowed = RateLimiter::attempt('verify-email-user:'.Auth::id(), 3, function (): void {
+            Auth::user()->sendEmailVerificationNotification();
+        }, 600);
+        abort_unless($allowed, 429);
 
         Session::flash('status', 'verification-link-sent');
     }

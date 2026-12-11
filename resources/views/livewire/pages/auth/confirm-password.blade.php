@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -14,19 +15,22 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function confirmPassword(): void
     {
-        $this->validate([
-            'password' => ['required', 'string'],
-        ]);
+        $password = $this->password;
+        $this->reset('password');
+        $key = 'confirm-password:'.Auth::id().'|'.request()->ip();
+        abort_if(RateLimiter::tooManyAttempts($key, 5), 429);
 
         if (! Auth::guard('web')->validate([
             'email' => Auth::user()->email,
-            'password' => $this->password,
+            'password' => $password,
         ])) {
+            RateLimiter::hit($key);
             throw ValidationException::withMessages([
                 'password' => __('auth.password'),
             ]);
         }
 
+        RateLimiter::clear($key);
         session(['auth.password_confirmed_at' => time()]);
 
         $this->redirectIntended(default: route(Auth::user()->landingRoute(), absolute: false), navigate: true);

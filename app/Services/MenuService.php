@@ -9,6 +9,7 @@ class MenuService extends BaseService
 {
     public function create(array $data): Menu
     {
+        $this->guardSuperAdmin();
         return $this->transaction(function () use ($data) {
             $menu = Menu::query()->create($data);
 
@@ -35,6 +36,7 @@ class MenuService extends BaseService
 
     public function update(Menu $menu, array $data): Menu
     {
+        $this->guardSuperAdmin();
         return $this->transaction(function () use ($menu, $data) {
             $oldValues = [
                 'parent_id' => $menu->parent_id,
@@ -71,6 +73,7 @@ class MenuService extends BaseService
 
     public function delete(Menu $menu): void
     {
+        $this->guardSuperAdmin();
         $this->transaction(function () use ($menu) {
             $oldValues = [
                 'id' => $menu->id,

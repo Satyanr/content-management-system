@@ -41,7 +41,6 @@ class LoginHistoryTable extends Component
                 $query->where(function ($q) {
                     $q->where('ip_address', 'like', '%' . $this->search . '%')
                         ->orWhere('user_agent', 'like', '%' . $this->search . '%')
-                        ->orWhere('session_id', 'like', '%' . $this->search . '%')
                         ->orWhereHas('user', function ($userQuery) {
                             $userQuery->where('name', 'like', '%' . $this->search . '%')->orWhere('email', 'like', '%' . $this->search . '%');
                         });

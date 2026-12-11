@@ -3,7 +3,7 @@
         <input type="text" wire:model.live="search" placeholder="{{ __('Search users...') }}"
             class="w-full md:w-80 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
 
-        @can('users.create')
+        @can('create', \App\Models\User::class)
             <x-cms.button wire:click="openModal">
                 {{ __('Add User') }}
             </x-cms.button>
@@ -51,13 +51,13 @@
                 </x-cms.table-cell>
 
                 <x-cms.table-cell align="right" class="space-x-2">
-                    @can('users.edit')
+                    @can('update', $user)
                         <x-cms.action-link wire:click="edit({{ $user->id }})">
                             {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
-                    @can('users.delete')
+                    @can('delete', $user)
                         <x-cms.action-link color="red" wire:click="delete({{ $user->id }})"
                             wire:confirm="{{ __('Are you sure you want to delete this user?') }}">
                             {{ __('Delete') }}

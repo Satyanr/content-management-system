@@ -18,6 +18,29 @@ class DevicePlaybackCounter
         return (array) DB::table('device_item_counters')->where('company_id', $device->company_id)->where('device_id', $device->id)->where('playlist_zone_item_id', $item)->first();
     }
 
+    public function forItems(Device $device, array $ids): array
+    {
+        $counters = [];
+        foreach (array_chunk($ids, 100) as $group) {
+            $query = DB::table('device_item_counters')->where('company_id', $device->company_id)
+                ->where('device_id', $device->id)->whereIn('playlist_zone_item_id', $group);
+            $existing = (clone $query)->get()->keyBy('playlist_zone_item_id');
+            $missing = array_diff($group, $existing->keys()->all());
+            if ($missing !== []) {
+                $now = now();
+                DB::table('device_item_counters')->insertOrIgnore(array_map(fn ($item) => [
+                    'company_id' => $device->company_id, 'device_id' => $device->id, 'playlist_zone_item_id' => $item,
+                    'counter_epoch' => (string) Str::uuid(), 'completed_count' => 0, 'created_at' => $now, 'updated_at' => $now,
+                ], $missing));
+                // A concurrent first poll may have established the counter in this transaction's read snapshot.
+                $existing = $query->lockForUpdate()->get()->keyBy('playlist_zone_item_id');
+            }
+            $counters += $existing->map(fn ($row) => (array) $row)->all();
+        }
+
+        return $counters;
+    }
+
     public function reset(int $deviceId, int $itemId): void
     {
         Gate::authorize('playback.reset');

@@ -29,7 +29,7 @@ test('profile information can be updated', function () {
 
     $component
         ->assertHasNoErrors()
-        ->assertNoRedirect();
+        ->assertRedirect(route('verification.notice'));
 
     $user->refresh();
 

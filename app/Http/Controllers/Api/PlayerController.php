@@ -81,6 +81,9 @@ class PlayerController extends Controller
         if ($request->hasHeader('X-Content-Revision') && $request->header('X-Content-Revision') !== $manifest['revision']) {
             return $this->error('sync_revision_changed', 409);
         }
+        if (! $metadata['available']) {
+            return $this->error('media_unavailable', 404);
+        }
         $file = $files->open($asset);
         if (! $file) {
             return $this->error('media_unavailable', 404);

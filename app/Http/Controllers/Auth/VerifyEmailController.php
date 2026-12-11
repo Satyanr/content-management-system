@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
+use App\Models\User;
 
 class VerifyEmailController extends Controller
 {
@@ -18,8 +19,12 @@ class VerifyEmailController extends Controller
             return redirect()->intended(route($request->user()->landingRoute(), absolute: false).'?verified=1');
         }
 
-        if ($request->user()->markEmailAsVerified()) {
-            event(new Verified($request->user()));
+        $user = $request->user();
+        $marked = User::query()->whereKey($user->id)->where('email', $user->email)
+            ->whereNull('email_verified_at')->update(['email_verified_at' => now()]);
+        abort_unless($marked || $user->refresh()->hasVerifiedEmail(), 403);
+        if ($marked) {
+            event(new Verified($user->refresh()));
         }
 
         return redirect()->intended(route($request->user()->landingRoute(), absolute: false).'?verified=1');

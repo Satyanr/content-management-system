@@ -37,10 +37,11 @@ test('reset password screen can be rendered', function () {
         ->call('sendPasswordResetLink');
 
     Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
+        $response = $this->followingRedirects()->get('/reset-password/'.$notification->token);
 
         $response
             ->assertSeeVolt('pages.auth.reset-password')
+            ->assertDontSee($notification->token)
             ->assertStatus(200);
 
         return true;
@@ -57,7 +58,8 @@ test('password can be reset with valid token', function () {
         ->call('sendPasswordResetLink');
 
     Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $component = Volt::test('pages.auth.reset-password', ['token' => $notification->token])
+        $this->get('/reset-password/'.$notification->token)->assertRedirect(route('password.reset.form'));
+        $component = Volt::test('pages.auth.reset-password')
             ->set('email', $user->email)
             ->set('password', 'password')
             ->set('password_confirmation', 'password');
@@ -67,6 +69,7 @@ test('password can be reset with valid token', function () {
         $component
             ->assertRedirect('/login')
             ->assertHasNoErrors();
+        expect(session()->has('cms_password_reset'))->toBeFalse();
 
         return true;
     });

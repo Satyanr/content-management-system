@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\MediaAsset;
 use App\Services\WorkspaceService;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
+use App\Services\MediaFormats;
+use App\Services\PrivateMediaPath;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 class MediaStreamController extends Controller
 {
-    public function show(MediaAsset $media, WorkspaceService $workspaceService)
+    public function show(MediaAsset $media, WorkspaceService $workspaceService, PrivateMediaPath $paths)
     {
         Gate::authorize('media.view');
 
@@ -20,26 +21,11 @@ class MediaStreamController extends Controller
         abort_if($companyId === null, 403, 'Select a company workspace to access media.');
         abort_unless($workspaceService->company()?->is_active, 403, 'Workspace is unavailable.');
 
-        MediaAsset::query()
-            ->forCompany($companyId)
-            ->whereKey($media->id)
-            ->firstOrFail();
-
-        if (! in_array($media->type, ['image', 'video', 'pdf'], true)) {
-            abort(404);
-        }
-
-        $disk = Storage::disk($media->disk);
-
-        if (! $disk->exists($media->path)) {
-            abort(404);
-        }
-
-        $filePath = $disk->path($media->path);
-
-        if (! is_file($filePath)) {
-            abort(404);
-        }
+        $media = MediaAsset::query()->forCompany($companyId)->where('is_active', true)->findOrFail($media->id);
+        $filePath = $paths->resolve($media);
+        abort_unless($filePath, 404);
+        $mime = $media->mime_type ?: (mime_content_type($filePath) ?: null);
+        abort_unless(MediaFormats::storedType($media->extension, $mime) === $media->type, 404);
 
         $size = filesize($filePath);
         $start = 0;
@@ -47,11 +33,14 @@ class MediaStreamController extends Controller
         $status = Response::HTTP_OK;
 
         $headers = [
-            'Content-Type' => $media->mime_type ?: ($media->type === 'video' ? 'video/mp4' : ($disk->mimeType($media->path) ?: 'application/octet-stream')),
+            'Content-Type' => $mime,
             'Accept-Ranges' => 'bytes',
             'Content-Disposition' => HeaderUtils::makeDisposition('inline', basename($media->file_name), 'media'),
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'self'; base-uri 'none'",
+            'X-Frame-Options' => 'SAMEORIGIN',
+            'Referrer-Policy' => 'no-referrer',
         ];
 
         $range = request()->header('Range');

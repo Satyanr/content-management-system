@@ -25,7 +25,6 @@ class LogSuccessfulLogin
         $loginHistory = LoginHistory::query()->create([
             'company_id' => $user->company_id,
             'user_id' => $user->id,
-            'session_id' => session()->getId(),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'login_at' => now(),

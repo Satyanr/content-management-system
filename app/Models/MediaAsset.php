@@ -13,6 +13,7 @@ class MediaAsset extends Model
         return [
             'metadata' => 'array',
             'is_active' => 'boolean',
+            'checksum_verified_at' => 'datetime',
         ];
     }
 

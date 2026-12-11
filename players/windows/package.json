@@ -1,6 +1,6 @@
 {
   "name": "cms-signage-player",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Windows digital signage player for CMS Player API v2, durable quota and Proof of Play",
   "author": "CMS Digital Signage",
   "private": true,
@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",
-    "electron": "45.2.1",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0"
   },
   "build": {

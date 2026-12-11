@@ -1,0 +1,92 @@
+name: Verification
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  cms:
+    runs-on: ubuntu-24.04
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
+        with:
+          php-version: '8.4'
+          extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, pdo_mysql, xml, xmlreader, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: php -r 'file_put_contents(getenv("GITHUB_ENV"), "APP_KEY=base64:".base64_encode(random_bytes(32)).PHP_EOL, FILE_APPEND);'
+      - run: composer validate --strict
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer check-platform-reqs
+      - run: git ls-files -z '*.php' ':!:*.blade.php' | xargs -0 -r -n1 php -l
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tests/js/*.test.mjs
+      - run: php artisan test
+      - run: composer audit --locked
+        if: success() || failure()
+      - run: npm audit
+        if: success() || failure()
+      - run: npm audit --omit=dev
+        if: success() || failure()
+
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        working-directory: players/windows
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: players/windows/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
+      - shell: pwsh
+        run: |
+          $exe = 'dist/win-unpacked/CMS Signage Player.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Windows executable is missing' }
+          if (-not (Test-Path -LiteralPath 'dist/win-unpacked/resources/app.asar')) { throw 'Renderer archive is missing' }
+          Get-FileHash -LiteralPath $exe -Algorithm SHA256
+      - run: npm audit --omit=dev
+        if: success() || failure()
+      - run: npm audit
+        if: success() || failure()
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan source and history with redaction
+        shell: bash
+        run: |
+          scratch=$(mktemp -d)
+          curl --fail --location --silent --show-error -o "$scratch/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz
+          printf '%s  %s\n' 79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e "$scratch/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$scratch/gitleaks.tar.gz" -C "$scratch" gitleaks
+          "$scratch/gitleaks" git --log-opts="--all --full-history" --redact=100
+          "$scratch/gitleaks" dir --redact=100

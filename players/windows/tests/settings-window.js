@@ -7,12 +7,12 @@ export async function playerPage(application, file) {
     const pages = application.windows();
     const loaded = pages.find(page => page.url() === url);
     if (loaded) return loaded;
-    const waitForUrl = page => page.waitForURL(url, { timeout: 10000 }).then(() => page);
+    const waitForUrl = page => page.waitForURL(url, { waitUntil: 'commit', timeout: 20000 }).then(() => page);
     return Promise.any([
         ...pages.map(waitForUrl),
         application.waitForEvent('window', {
             predicate: page => waitForUrl(page).then(() => true, () => false),
-            timeout: 10000,
+            timeout: 20000,
         }),
     ]);
 }

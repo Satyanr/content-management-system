@@ -7,13 +7,13 @@ use App\Models\Playlist;
 use App\Models\Schedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ScheduleResolver
 {
     /** Per-device v2 plan; shares eligible()/ScheduleClock with legacy resolution. */
     public function devicePlan(Device $device, CarbonImmutable $from, CarbonImmutable $until): array
     {
-        $clock = app(ScheduleClock::class);
         $groups = $device->groups()->where('device_groups.company_id', $device->company_id)->pluck('device_groups.id')->all();
         $rules = $this->eligible($device->company_id)->filter(fn ($s) => match ($s->target_type) {
             'device' => in_array($device->id, array_map('intval', $s->target_ids ?? []), true),
@@ -22,6 +22,19 @@ class ScheduleResolver
         $cutoff = $device->playlist_command_at ? CarbonImmutable::instance($device->playlist_command_at) : null;
         $base = Playlist::forCompany($device->company_id)->where('is_active', true)->find($device->primary_playlist_id);
         $baseChoice = ['playlistId' => $base?->id, 'commandId' => $device->playlist_command_id, 'schedule' => null, 'source' => 'primary'];
+        // Only schedule expansion is cached. Authorization, eligible rules, media and counters are read live.
+        $revision = hash('sha256', json_encode([
+            $from->timestamp, $until->timestamp, $cutoff?->timestamp, $baseChoice,
+            $rules->map(fn (Schedule $rule) => $rule->getRawOriginal())->values()->all(),
+        ], JSON_THROW_ON_ERROR));
+        $key = 'player-plan:v2:'.$device->company_id.':'.$device->id.':'.$revision;
+
+        return Cache::remember($key, 90, fn () => $this->compileDevicePlan($rules, $from, $until, $cutoff, $baseChoice));
+    }
+
+    private function compileDevicePlan(Collection $rules, CarbonImmutable $from, CarbonImmutable $until, ?CarbonImmutable $cutoff, array $baseChoice): array
+    {
+        $clock = app(ScheduleClock::class);
         $triggers = [];
         $overrides = [];
         $points = [$from->timestamp => $from, $until->timestamp => $until];

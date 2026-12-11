@@ -1,0 +1,7 @@
+# Security testing
+
+Run `php artisan test`, `node --test tests/js/*.test.mjs`, and `npm test` inside `players/windows`. The Laravel suite uses SQLite in memory. Run `npm run test:e2e` from `players/windows` on Windows to exercise the sandboxed renderer, display configuration, pairing, cached video, fade and media transfer recovery. The opt-in MySQL integration fixture requires a separate account and acceptance-only MySQL schema.
+
+Run `php tests/Load/device-sweep.php --isolated` for the synthetic 10/25/50/100-device sweep. It enforces SQLite in memory and calls the Laravel HTTP kernel sequentially without sockets. It measures authenticated manifest and media HEAD costs, including full checksum verification on HEAD. Run a separate concurrent HTTPS test with representative media and MySQL/PHP-FPM on isolated infrastructure to measure network throughput, queuing, physical disk I/O and fleet burst behavior.
+
+With staging HTTPS in place, verify exact host acceptance, rejection of alternate hosts, proxy-source restrictions, cookies, logout, verify/resend, MFA, password reset without token in an update snapshot, revoked mounted Livewire actions, workspace switching, tenant-specific exports, asset checksums and media isolation. Test oversized uploads at the app and web-server limits. Check that legacy media remains accessible through authenticated preview only. Capture status, latency and aggregate counts without credentials or actual tenant content.

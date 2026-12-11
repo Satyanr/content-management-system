@@ -25,6 +25,6 @@ test('new users can register', function () {
 
     $this->assertAuthenticated();
     expect(auth()->user()->company_id)->toBeNull();
-    $this->get(route('account.pending'))->assertOk();
-    $this->get(route('admin.dashboard'))->assertForbidden();
+    $this->get(route('account.pending'))->assertRedirect(route('verification.notice'));
+    $this->get(route('admin.dashboard'))->assertRedirect(route('verification.notice'));
 });

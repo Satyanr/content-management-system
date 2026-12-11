@@ -22,8 +22,10 @@ class DeviceApiContext
         try {
             $response = $next($request);
         } catch (Throwable $exception) {
-            report($exception);
             $response = self::exceptionResponse($exception, $request);
+            if ($response->getStatusCode() >= 500) {
+                Log::error('Device request failed.', ['exception_type' => $exception::class]);
+            }
         }
         if ($response instanceof JsonResponse && $response->getStatusCode() >= 400) {
             $data = $response->getData(true);

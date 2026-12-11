@@ -4,6 +4,8 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -21,18 +23,26 @@ new #[Layout('layouts.guest')] class extends Component
     public function register(): void
     {
         abort_unless(config('demo.registration_enabled'), 404);
+        $key = 'register:'.request()->ip();
+        abort_if(RateLimiter::tooManyAttempts($key, 8), 429);
+        RateLimiter::hit($key);
 
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
-        ]);
+        try {
+            $validated = $this->validate([
+                'name' => ['required', 'string', 'max:255'],
+                'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
+                'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
+            ]);
+        } finally {
+            $this->reset('password', 'password_confirmation');
+        }
 
         $validated['password'] = Hash::make($validated['password']);
 
         event(new Registered($user = User::create($validated)));
 
         Auth::login($user);
+        Session::regenerate(true);
 
         $this->redirect(route($user->landingRoute(), absolute: false), navigate: true);
     }

@@ -7,9 +7,11 @@ use App\Models\MediaAsset;
 use App\Models\PlaylistZoneItem;
 use App\Models\MediaFolder;
 use App\Services\WorkspaceService;
+use App\Services\PrivateMediaPath;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -33,16 +35,19 @@ class MediaTable extends Component
 */
 
     public bool $showRenameFolderModal = false;
+    #[Locked]
     public ?int $renameFolderId = null;
     public string $renameFolderName = '';
 
     public bool $showRenameMediaModal = false;
+    #[Locked]
     public ?int $renameMediaId = null;
     public string $renameMediaTitle = '';
 
     public array $selectedMediaIds = [];
 
     public bool $showPreview = false;
+    #[Locked]
     public ?int $previewMediaId = null;
     public int $previewToken = 0;
 
@@ -52,6 +57,7 @@ class MediaTable extends Component
     |--------------------------------------------------------------------------
     */
 
+    #[Locked]
     public ?int $currentFolderId = null;
 
     public bool $showCreateFolderForm = false;
@@ -458,8 +464,7 @@ class MediaTable extends Component
 
     private function deleteMediaFile(MediaAsset $media): bool
     {
-        $disk = $media->disk;
-        $path = $media->path;
+        $path = app(PrivateMediaPath::class)->resolve($media);
 
         try {
             $media->deleteOrFail();
@@ -472,8 +477,8 @@ class MediaTable extends Component
             return false;
         }
 
-        if (Storage::disk($disk)->exists($path)) {
-            Storage::disk($disk)->delete($path);
+        if ($path !== null) {
+            Storage::disk($media->disk)->delete($media->path);
         }
 
         return true;

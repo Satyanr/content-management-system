@@ -9,6 +9,7 @@ use Spatie\Permission\Models\Permission;
 use Illuminate\Validation\Rule;
 use App\Services\RoleService;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 
 class RoleTable extends Component
 {
@@ -18,6 +19,7 @@ class RoleTable extends Component
     public bool $showModal = false;
     public bool $isEdit = false;
 
+    #[Locked]
     public ?int $roleId = null;
     public string $name = '';
 
@@ -30,6 +32,7 @@ class RoleTable extends Component
 
     public function openModal(): void
     {
+        Gate::authorize('create', Role::class);
         $this->resetForm();
         $this->showModal = true;
     }
@@ -47,10 +50,9 @@ class RoleTable extends Component
 
     public function edit(int $id): void
     {
-        Gate::authorize('roles.edit');
-
         $role = Role::with('permissions')->findOrFail($id);
 
+        Gate::authorize('update', $role);
         $this->roleId = $role->id;
         $this->name = $role->name;
         $this->selectedPermissions = $role->permissions->pluck('name')->toArray();
@@ -60,7 +62,8 @@ class RoleTable extends Component
 
     public function save(RoleService $roleService): void
     {
-        Gate::authorize($this->isEdit ? 'roles.edit' : 'roles.create');
+        $role = $this->roleId === null ? null : Role::findOrFail($this->roleId);
+        Gate::authorize($role ? 'update' : 'create', $role ?? Role::class);
 
         $this->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->where('guard_name', 'web')->ignore($this->roleId)],
@@ -71,10 +74,9 @@ class RoleTable extends Component
             'permissions' => $this->selectedPermissions,
         ];
 
-        $message = $this->isEdit ? 'Role updated successfully.' : 'Role created successfully.';
+        $message = $role ? 'Role updated successfully.' : 'Role created successfully.';
 
-        if ($this->isEdit) {
-            $role = Role::findOrFail($this->roleId);
+        if ($role) {
             $roleService->update($role, $data);
         } else {
             $roleService->create($data);
@@ -88,14 +90,8 @@ class RoleTable extends Component
 
     public function delete(int $id, RoleService $roleService): void
     {
-        Gate::authorize('roles.delete');
-
         $role = Role::query()->findOrFail($id);
 
-        if ($role->name === 'super-admin') {
-            session()->flash('error', __('Super admin role cannot be deleted.'));
-            return;
-        }
 
         $roleService->delete($role);
 
@@ -104,6 +100,7 @@ class RoleTable extends Component
 
     public function render()
     {
+        Gate::authorize('roles.view');
         $roles = Role::query()
             ->when($this->search, function ($query) {
                 $query->where('name', 'like', '%' . $this->search . '%');

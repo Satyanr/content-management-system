@@ -1,7 +1,7 @@
 <?php
 
 use App\Livewire\Actions\Logout;
-use Illuminate\Support\Facades\Auth;
+use App\Services\UserService;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -11,13 +11,15 @@ new class extends Component
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, UserService $users): void
     {
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $users->deleteOwn($this->password);
+        $this->reset('password');
+        $logout();
 
         $this->redirect('/', navigate: true);
     }

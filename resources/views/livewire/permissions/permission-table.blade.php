@@ -3,7 +3,7 @@
         <input type="text" wire:model.live="search" placeholder="{{ __('Search permissions...') }}"
             class="w-full md:w-80 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
 
-        @can('permissions.create')
+        @can('create', \Spatie\Permission\Models\Permission::class)
             <x-cms.button wire:click="openModal">
                 {{ __('Add Permission') }}
             </x-cms.button>
@@ -35,13 +35,13 @@
                 </x-cms.table-cell>
 
                 <x-cms.table-cell align="right" class="space-x-2">
-                    @can('permissions.edit')
+                    @can('update', $permission)
                         <x-cms.action-link wire:click="edit({{ $permission->id }})">
                             {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
-                    @can('permissions.delete')
+                    @can('delete', $permission)
                         <x-cms.action-link color="red" wire:click="delete({{ $permission->id }})"
                             wire:confirm="{{ __('Are you sure you want to delete this permission?') }}">
                             {{ __('Delete') }}

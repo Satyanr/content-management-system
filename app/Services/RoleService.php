@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Core\Services\BaseService;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Policies\RolePolicy;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 
 class RoleService extends BaseService
@@ -11,6 +14,8 @@ class RoleService extends BaseService
     public function create(array $data): Role
     {
         return $this->transaction(function () use ($data) {
+            Gate::authorize('create', Role::class);
+            $data = $this->validated($data);
             $role = Role::query()->create([
                 'name' => $data['name'],
                 'guard_name' => 'web',
@@ -37,6 +42,9 @@ class RoleService extends BaseService
     public function update(Role $role, array $data): Role
     {
         return $this->transaction(function () use ($role, $data) {
+            $role = Role::query()->lockForUpdate()->findOrFail($role->getKey());
+            Gate::authorize('update', $role);
+            $data = $this->validated($data, $role);
             $role->load('permissions');
 
             $oldValues = [
@@ -78,9 +86,8 @@ class RoleService extends BaseService
     public function delete(Role $role): void
     {
         $this->transaction(function () use ($role) {
-            if ($role->name === 'super-admin') {
-                throw new AuthorizationException('Super admin role cannot be deleted.');
-            }
+            $role = Role::query()->lockForUpdate()->findOrFail($role->getKey());
+            Gate::authorize('delete', $role);
 
             $role->load('permissions');
 
@@ -101,9 +108,19 @@ class RoleService extends BaseService
                 oldValues: $oldValues
             );
 
-            Role::query()
-                ->whereKey($role->id)
-                ->delete();
+            $role->delete();
         });
+    }
+
+    private function validated(array $data, ?Role $role = null): array
+    {
+        $data = Validator::make($data, [
+            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->where('guard_name', 'web')->ignore($role)],
+            'permissions' => ['sometimes', 'array', 'max:250'],
+            'permissions.*' => ['required', 'string', 'distinct', Rule::exists('permissions', 'name')->where('guard_name', 'web')],
+        ])->validate();
+        abort_if(in_array(strtolower(trim($data['name'])), RolePolicy::SYSTEM_ROLES, true), 403);
+
+        return $data;
     }
 }

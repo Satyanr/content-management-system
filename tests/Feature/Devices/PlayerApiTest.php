@@ -33,6 +33,38 @@ beforeEach(function () {
 
 afterEach(fn () => CarbonImmutable::setTestNow());
 
+it('uses a recorded checksum and refuses to deliver bytes that no longer match', function () {
+    $this->artisan('cms:media-checksums')->assertSuccessful();
+    $stored = $this->asset->fresh()->sha256;
+    expect($stored)->toBe(hash('sha256', '0123456789'));
+    $this->artisan('cms:media-checksums')->assertSuccessful();
+    $uri = '/api/device/media/'.$this->asset->id;
+    $this->withHeader('Range', 'bytes=0-2')->get($uri)->assertStatus(206)->assertHeader('X-Content-SHA256', $stored);
+    Storage::disk('local')->put($this->asset->path, '9876543210');
+    $this->artisan('cms:media-checksums', ['--verify' => true])->assertFailed();
+    expect($this->asset->fresh()->sha256)->toBe($stored);
+    $this->get($uri)->assertNotFound();
+});
+
+it('keeps warm schedule plans separate for devices in the same company', function () {
+    $this->schedule->forceFill(['target_type' => 'device', 'target_ids' => [$this->device->id]])->save();
+    $this->withHeader('X-Player-Schema-Version', '2');
+    $media = '/api/device/media/'.$this->asset->id;
+    $etag = $this->getJson('/api/device/manifest')->assertOk()->assertJsonCount(1, 'media')->headers->get('ETag');
+    $this->get($media)->assertOk();
+
+    $second = Device::create(['company_id' => $this->company->id, 'name' => 'Unassigned screen', 'platform' => 'windows']);
+    $service = app(DeviceLifecycle::class);
+    $pair = $service->issue($this->company->id, $second->id);
+    $credential = $service->activate([
+        'activation_code' => $pair, 'platform' => 'windows', 'player_version' => 'test',
+        'screen_width' => 1920, 'screen_height' => 1080,
+    ])['credential'];
+    $this->withToken($credential)->withHeader('If-None-Match', $etag)
+        ->getJson('/api/device/manifest')->assertOk()->assertJsonCount(0, 'media');
+    $this->withHeader('Range', 'bytes=0-2')->get($media)->assertNotFound();
+});
+
 function playerAsset(int $company, string $type = 'image', string $bytes = 'image'): MediaAsset
 {
     $path = 'companies/'.$company.'/'.bin2hex(random_bytes(8)).'.dat';

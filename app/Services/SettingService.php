@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Setting;
 use App\Core\Services\BaseService;
+use Illuminate\Support\Facades\Gate;
 
 class SettingService extends BaseService
 {
@@ -24,6 +25,12 @@ class SettingService extends BaseService
 
     public function set(string $key, mixed $value, ?int $companyId = null, string $group = 'general', string $type = 'text', bool $isPublic = false): Setting
     {
+        Gate::authorize('settings.edit');
+        abort_unless($this->isSuperAdmin() || ($companyId !== null
+            && $companyId === $this->currentCompanyId()
+            && auth()->user()?->company?->is_active
+            && in_array($key, ['app_name', 'timezone'], true)), 403);
+
         return $this->transaction(function () use ($key, $value, $companyId, $group, $type, $isPublic) {
             $oldSetting = Setting::query()->where('company_id', '=', $companyId)->where('key', '=', $key)->first();
 

@@ -2,6 +2,10 @@
 
 This is preparation only. Do not publish an endpoint until the owner authorizes the specific endpoint after the preflight below. Remote-device acceptance is **not yet passed**. Use only synthetic media, a separate demo company, accounts, devices, application key, storage and an empty demo database. Never point these instructions at the primary CMS database or the broken acceptance database account.
 
+The current candidate uses the [production deployment guide](production-deployment.md), which includes the HTTPS environment template, mandatory admin email verification and MFA enrollment. Keep the 2.0.4 archive audit below as historical release evidence.
+
+For the 2.0.5 portable candidate, verify the ZIP checksum, extract all files to one local directory on Windows x64, and run `CMS Signage Player.exe`. Follow the activation and remote playback checklist. Record installer setup separately because the ZIP has no NSIS installer.
+
 ## Hosting audit for tester build 2.0.4
 
 The repository inventory covered the tracked source, configuration, deployment files, player, and tests. PHP lint passed. The web archive was checked against its file list and includes the production Vite build. It excludes the workspace `.env`, Git metadata, local database and media, `public/hot`, and the local `public/storage` junction. Preserve those exclusions when preparing another release.

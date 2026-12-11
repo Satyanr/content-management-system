@@ -10,6 +10,7 @@ use App\Services\CompanyService;
 use App\Livewire\Traits\HasModal;
 use App\Livewire\Traits\HasFlashMessage;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 
 class CompanyTable extends Component
 {
@@ -19,6 +20,7 @@ class CompanyTable extends Component
 
     public string $search = '';
 
+    #[Locked]
     public ?int $companyId = null;
     public string $name = '';
     public string $code = '';
@@ -148,6 +150,7 @@ class CompanyTable extends Component
         $canManageStorage = auth()->user()?->hasRole('super-admin') ?? false;
 
         $companies = Company::query()
+            ->when(! $canManageStorage, fn ($query) => $query->whereKey(auth()->user()?->company_id ?? 0))
             ->when($canManageStorage, fn ($query) => $query->withSum('mediaAssets as storage_used_bytes', 'size'))
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {

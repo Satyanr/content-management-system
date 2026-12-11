@@ -61,6 +61,17 @@ test('company storage defaults to 5 GB in the database and in the form', functio
         ->assertSet('storageLimitGb', '5');
 });
 
+it('rejects unsupported extensions and enforces the configured total batch limit', function () {
+    $this->postJson('/admin/media-assets/upload', [
+        'files' => [UploadedFile::fake()->image('sample.png'), UploadedFile::fake()->image('sample.php')],
+    ])->assertUnprocessable()->assertJsonValidationErrors('files.1');
+    config(['cms.media_max_batch_kib' => 1]);
+    $this->postJson('/admin/media-assets/upload', [
+        'files' => [UploadedFile::fake()->image('one.png')->size(1), UploadedFile::fake()->image('two.png')->size(1)],
+    ])->assertUnprocessable()->assertJsonValidationErrors('files');
+    expect(\App\Models\MediaAsset::count())->toBe(0);
+});
+
 test('a full upload batch is checked against existing usage and can fill the company to exactly its quota', function () {
     seedStorageUsage($this->company, $this->company->storage_limit_bytes - 1024);
 
@@ -99,7 +110,6 @@ test('a regular user with company edit permission cannot change the quota', func
     Livewire::test(CompanyTable::class)
         ->assertDontSee('Batas penyimpanan (GB)')
         ->set('isEdit', true)
-        ->set('companyId', $this->company->id)
         ->set('storageLimitGb', '10')
         ->call('save')
         ->assertForbidden();

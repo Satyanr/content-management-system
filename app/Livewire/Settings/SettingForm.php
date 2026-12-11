@@ -7,6 +7,7 @@ use App\Services\SettingService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use App\Livewire\Traits\HasFlashMessage;
+use Livewire\Attributes\Locked;
 
 class SettingForm extends Component
 {
@@ -16,6 +17,7 @@ class SettingForm extends Component
     public string $timezone = 'Asia/Jakarta';
     public bool $maintenance_mode = false;
 
+    #[Locked]
     public ?int $companyId = null;
 
     public function mount(SettingService $settingService): void
@@ -32,6 +34,9 @@ class SettingForm extends Component
     public function save(SettingService $settingService): void
     {
         Gate::authorize('settings.edit');
+        $actor = Auth::user();
+        $companyId = $actor->hasRole('super-admin') ? null : $actor->company_id;
+        abort_unless($companyId === $this->companyId, 403);
 
         $this->validate([
             'app_name' => ['required', 'string', 'max:255'],
@@ -59,7 +64,9 @@ class SettingForm extends Component
             $this->companyId,
         );
 
-        $settingService->set(key: 'maintenance_mode', value: $this->maintenance_mode ? '1' : '0', companyId: null, group: 'system', type: 'boolean', isPublic: false);
+        if ($actor->hasRole('super-admin')) {
+            $settingService->set(key: 'maintenance_mode', value: $this->maintenance_mode ? '1' : '0', companyId: null, group: 'system', type: 'boolean', isPublic: false);
+        }
 
         $this->success(__('Settings updated successfully.'));
     }

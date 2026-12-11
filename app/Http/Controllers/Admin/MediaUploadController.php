@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\MediaFolder;
 use App\Services\WorkspaceService;
+use App\Services\MediaFormats;
+use App\Services\MediaIntegrity;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +20,7 @@ use Throwable;
 
 class MediaUploadController extends Controller
 {
-    public function store(Request $request, WorkspaceService $workspaceService)
+    public function store(Request $request, WorkspaceService $workspaceService, MediaIntegrity $integrity)
     {
         Gate::authorize('media.create');
 
@@ -30,13 +33,14 @@ class MediaUploadController extends Controller
         }
 
         $validated = $request->validate([
-            'files' => ['required', 'array', 'min:1', 'max:100'],
+            'files' => ['required', 'array', 'min:1', 'max:'.config('cms.media_max_files')],
 
             'files.*' => [
                 'required',
                 'file',
-                'max:204800',
+                'max:'.config('cms.media_max_file_kib'),
                 'mimes:jpg,jpeg,png,webp,gif,bmp,mp4,mov,avi,mpeg,mpg,wmv,m4v,pdf',
+                'extensions:jpg,jpeg,png,webp,gif,bmp,mp4,mov,avi,mpeg,mpg,wmv,m4v,pdf',
             ],
 
             'media_folder_id' => [
@@ -63,13 +67,12 @@ class MediaUploadController extends Controller
         $files = [];
         $totalSize = 0;
 
-        foreach ($validated['files'] as $file) {
+        foreach ($validated['files'] as $index => $file) {
             $extension = strtolower($file->getClientOriginalExtension());
             $mimeType = $file->getMimeType();
-            $type = $this->detectType($mimeType, $extension);
-
-            if (! in_array($type, ['image', 'video', 'pdf'], true)) {
-                continue;
+            $type = MediaFormats::type($extension, $mimeType);
+            if ($type === null) {
+                throw ValidationException::withMessages(['files.'.$index => __('The file extension does not match the detected media format.')]);
             }
 
             $size = $file->getSize();
@@ -77,12 +80,20 @@ class MediaUploadController extends Controller
             $files[] = compact('file', 'extension', 'mimeType', 'type', 'size');
         }
 
+        if ($totalSize > (int) config('cms.media_max_batch_kib') * 1024) {
+            throw ValidationException::withMessages(['files' => __('The total upload size is too large.')]);
+        }
+
         $writtenPaths = [];
 
         try {
-            $uploaded = DB::transaction(function () use ($companyId, $folderId, $files, $totalSize, &$writtenPaths) {
+            $uploaded = DB::transaction(function () use ($companyId, $folderId, $files, $totalSize, $integrity, &$writtenPaths) {
                 // Serialize usage checks with uploads and quota changes for this company.
                 $company = Company::query()->lockForUpdate()->findOrFail($companyId);
+                abort_unless($company->is_active, 403);
+                if ($folderId) {
+                    MediaFolder::query()->forCompany($companyId)->where('is_active', true)->lockForUpdate()->findOrFail($folderId);
+                }
                 $usedBytes = (int) $company->mediaAssets()->sum('size');
 
                 if ($totalSize > max(0, $company->storage_limit_bytes - $usedBytes)) {
@@ -120,6 +131,10 @@ class MediaUploadController extends Controller
                         'metadata' => ['uploaded_from' => 'direct_xhr_upload'],
                         'is_active' => true,
                     ]);
+                    $verified = $integrity->open($media);
+                    abort_unless($verified !== null, 500, 'Media integrity check failed.');
+                    fclose($verified['handle']);
+                    abort_unless($integrity->record($media, $verified), 500, 'Media integrity check failed.');
 
                     $uploaded[] = [
                         'id' => $media->id,
@@ -146,30 +161,5 @@ class MediaUploadController extends Controller
             'message' => __('Media uploaded successfully.'),
             'uploaded' => $uploaded,
         ]);
-    }
-
-    private function detectType(
-        ?string $mimeType,
-        ?string $extension
-    ): string {
-        if (
-            $mimeType
-            && str_starts_with($mimeType, 'image/')
-        ) {
-            return 'image';
-        }
-
-        if (
-            $mimeType
-            && str_starts_with($mimeType, 'video/')
-        ) {
-            return 'video';
-        }
-
-        if ($extension === 'pdf') {
-            return 'pdf';
-        }
-
-        return 'other';
     }
 }

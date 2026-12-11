@@ -13,6 +13,7 @@ use App\Livewire\Traits\HasFlashMessage;
 use App\Models\Company;
 use Illuminate\Support\Facades\Gate;
 use App\Services\WorkspaceService;
+use Livewire\Attributes\Locked;
 
 class UserTable extends Component
 {
@@ -26,6 +27,7 @@ class UserTable extends Component
     public string $email = '';
     public string $password = '';
     public string $role = '';
+    #[Locked]
     public ?int $userId = null;
     public ?int $company_id = null;
 
@@ -36,6 +38,7 @@ class UserTable extends Component
 
     public function openModal(): void
     {
+        Gate::authorize('create', User::class);
         $this->resetForm();
 
         $workspaceCompanyId = app(\App\Services\WorkspaceService::class)->companyId();
@@ -53,38 +56,18 @@ class UserTable extends Component
 
     public function save(UserService $userService): void
     {
-        Gate::authorize($this->isEdit ? 'users.edit' : 'users.create');
-
-        $rules = [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'unique:users,email,' . $this->userId],
-            'role' => ['required', 'exists:roles,name'],
-            'company_id' => ['required', 'exists:companies,id'],
-        ];
-
-        if (!$this->isEdit) {
-            $rules['password'] = ['required', 'string', 'min:8'];
-        } elseif ($this->password) {
-            $rules['password'] = ['string', 'min:8'];
-        }
-
-        $this->validate($rules);
-
-        if (!Auth::user()?->hasRole('super-admin') && $this->role === 'super-admin') {
-            abort(403);
-        }
-
         $data = [
             'name' => $this->name,
             'email' => $this->email,
             'company_id' => $this->company_id,
-            'password' => $this->password,
+            'password' => $this->password === '' ? null : $this->password,
             'role' => $this->role,
         ];
 
-        $message = $this->isEdit ? 'User updated successfully.' : 'User created successfully.';
+        $this->reset('password');
+        $message = $this->userId !== null ? 'User updated successfully.' : 'User created successfully.';
 
-        if ($this->isEdit) {
+        if ($this->userId !== null) {
             $user = User::query()->findOrFail($this->userId);
             $userService->update($user, $data);
         } else {
@@ -99,13 +82,8 @@ class UserTable extends Component
 
     public function edit(int $id): void
     {
-        Gate::authorize('users.edit');
-
         $user = User::query()->with('roles')->findOrFail($id);
-
-        if (!Auth::user()?->hasRole('super-admin') && $user->company_id !== Auth::user()?->company_id) {
-            abort(403);
-        }
+        Gate::authorize('update', $user);
 
         $this->userId = $user->id;
         $this->name = $user->name;
@@ -119,18 +97,7 @@ class UserTable extends Component
 
     public function delete(int $id, UserService $userService): void
     {
-        Gate::authorize('users.delete');
         $user = User::query()->findOrFail($id);
-
-        if ($user->id === Auth::id()) {
-            $this->error(__('You cannot delete your own account.'));
-            return;
-        }
-
-        if (!Auth::user()?->hasRole('super-admin') && $user->company_id !== Auth::user()?->company_id) {
-            abort(403);
-        }
-
         $userService->delete($user);
 
         $this->success(__('User deleted successfully.'));
@@ -138,10 +105,11 @@ class UserTable extends Component
 
     public function render()
     {
+        Gate::authorize('viewAny', User::class);
         $workspaceCompanyId = app(WorkspaceService::class)->companyId();
 
         $users = User::query()
-            ->with(['roles', 'company'])
+            ->with(['roles.permissions', 'permissions', 'company'])
             ->when($workspaceCompanyId !== null, function ($query) use ($workspaceCompanyId) {
                 $query->where('company_id', '=', $workspaceCompanyId);
             })
@@ -153,12 +121,8 @@ class UserTable extends Component
             ->orderBy('created_at', 'desc')
             ->paginate(10);
 
-        $roles = Role::query()
-            ->when(!Auth::user()?->hasRole('super-admin'), function ($query) {
-                $query->where('name', '!=', 'super-admin');
-            })
-            ->orderBy('name', 'asc')
-            ->get();
+        $roles = Role::query()->where('guard_name', 'web')->with('permissions')->orderBy('name')->get()
+            ->filter(fn (Role $role) => Gate::allows('assignRole', [User::class, $role]));
         $companies = Company::query()
             ->when($workspaceCompanyId !== null, function ($query) use ($workspaceCompanyId) {
                 $query->where('id', '=', $workspaceCompanyId);

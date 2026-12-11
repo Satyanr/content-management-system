@@ -3,7 +3,7 @@
         <input type="text" wire:model.live="search" placeholder="{{ __('Search roles...') }}"
             class="w-full md:w-80 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
 
-        @can('roles.create')
+        @can('create', \Spatie\Permission\Models\Role::class)
             <x-cms.button wire:click="openModal">
                 {{ __('Add Role') }}
             </x-cms.button>
@@ -35,13 +35,13 @@
                 </x-cms.table-cell>
 
                 <x-cms.table-cell align="right" class="space-x-2">
-                    @can('roles.edit')
+                    @can('update', $role)
                         <x-cms.action-link wire:click="edit({{ $role->id }})">
                             {{ __('Edit') }}
                         </x-cms.action-link>
                     @endcan
 
-                    @can('roles.delete')
+                    @can('delete', $role)
                         <x-cms.action-link color="red" wire:click="delete({{ $role->id }})"
                             wire:confirm="{{ __('Are you sure you want to delete this role?') }}">
                             {{ __('Delete') }}
