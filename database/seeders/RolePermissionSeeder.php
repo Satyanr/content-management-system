@@ -39,6 +39,10 @@ class RolePermissionSeeder extends Seeder
 
         $operator->givePermissionTo(['dashboard.view', 'media.view', 'media.create', 'playlists.view']);
 
+        if (! app()->environment('local', 'testing')) {
+            return;
+        }
+
         $user = User::firstOrCreate(
             ['email' => 'admin@cms.test'],
             [

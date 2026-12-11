@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { manifest, publicId, token } from '../fixtures.js';
-import { settingsPage } from '../settings-window.js';
+import { playerPage, settingsPage } from '../settings-window.js';
 const executablePath = process.env.CMS_TEST_ELECTRON_EXECUTABLE || undefined;
 test('Windows hidden setup, sandbox and selected-display bounds smoke', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'cms-player-e2e-'));
@@ -13,7 +13,7 @@ test('Windows hidden setup, sandbox and selected-display bounds smoke', async ()
     let application;
     try {
         application = await electron.launch({ executablePath, args: ['.', '--smoke-test', '--test-data-dir=' + directory], cwd: process.cwd(), env });
-        const page = await application.firstWindow();
+        const page = await playerPage(application, 'index.html');
         const settings = await settingsPage(application);
         await expect(settings.locator('#setup')).toBeVisible();
         await expect(settings.getByRole('heading', { name: 'Connect your display' })).toBeVisible();
@@ -33,12 +33,15 @@ test('Windows hidden setup, sandbox and selected-display bounds smoke', async ()
         expect(config).toEqual(Array(2).fill({ sandbox: true, contextIsolation: true, nodeIntegration: false }));
         await expect(settings.locator('#display')).toHaveValue('auto');
         // A hidden Windows window cannot enter OS fullscreen until shown; verify selected-display bounds here.
-        expect(await application.evaluate(({ BrowserWindow, screen }) => {
+        const { bounds, target } = await application.evaluate(({ BrowserWindow, screen }) => {
             const playback = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('/index.html'));
             const primary = screen.getPrimaryDisplay();
             const bounds = playback.getBounds(), target = (screen.getAllDisplays().find(display => display.id !== primary.id) ?? primary).bounds;
-            return bounds.width === target.width && bounds.height === target.height;
-        })).toBe(true);
+            return { bounds, target };
+        });
+        // Windows can round both window edges when converting between physical pixels and DIPs.
+        expect(Math.abs(bounds.width - target.width)).toBeLessThanOrEqual(2);
+        expect(Math.abs(bounds.height - target.height)).toBeLessThanOrEqual(2);
         expect(await settings.evaluate(() => window.player.settings({ arbitraryFile: 'C:/secret' }))).toMatchObject({ ok: false, error: 'settings_invalid' });
         const closed = settings.waitForEvent('close');
         await settings.getByRole('button', { name: 'Close', exact: true }).click();
@@ -56,7 +59,8 @@ test('automatic playback prefers an extended display and settings follow the oth
     let application;
     try {
         application = await electron.launch({ executablePath, args: ['.', '--smoke-test', '--test-data-dir=' + directory], cwd: process.cwd(), env });
-        const page = await application.firstWindow(), settings = await settingsPage(application);
+        const page = await playerPage(application, 'index.html');
+        const settings = await settingsPage(application);
         // Model two logical monitors within the real desktop so Electron can move both hidden windows.
         const { primary, extended } = await application.evaluate(({ screen }) => {
             const original = screen.getPrimaryDisplay();
@@ -80,7 +84,8 @@ test('automatic playback prefers an extended display and settings follow the oth
             BrowserWindow.getAllWindows().map(win => {
                 const pathname = new URL(win.webContents.getURL()).pathname;
                 const bounds = win.getBounds(), target = targets[pathname];
-                return [pathname, bounds.x >= target.x && bounds.x + bounds.width <= target.x + target.width];
+                const withinTarget = bounds.x >= target.x - 2 && bounds.x + bounds.width <= target.x + target.width + 2;
+                return [pathname, withinTarget ? true : { bounds, target }];
             })
         ), { '/index.html': output.bounds, '/settings.html': operator.bounds });
         await expect.poll(playbackMonitor).toBe(extended.id);
@@ -240,6 +245,7 @@ test('a closed media connection resumes without replacing the current playlist e
         mediaId: 2, type: 'video', title: 'Moving test bar', knownDuration: 1,
         duration: null, durationMode: 'auto',
     });
+    start.zones[0].items.push({ ...start.zones[0].items[0], id: 4, sort_order: 2 });
     Object.assign(finish, { id: 2, sort_order: 2, background: '#304412' });
     finish.zones[0].id = 2;
     Object.assign(finish.zones[0].items[0], { id: 2, mediaId: 3, title: 'Replacement poster' });
@@ -317,7 +323,21 @@ test('a closed media connection resumes without replacing the current playlist e
     let application;
     try {
         application = await electron.launch({ executablePath, args: ['.', '--allow-localhost-http', '--test-data-dir=' + directory], cwd: process.cwd(), env });
-        const page = await application.firstWindow(), settings = await settingsPage(application);
+        const page = await playerPage(application, 'index.html'), settings = await settingsPage(application);
+        await page.evaluate(() => {
+            const animate = HTMLVideoElement.prototype.animate;
+            globalThis.videoHandoffs = [];
+            HTMLVideoElement.prototype.animate = function (keyframes, options) {
+                const outgoing = [...document.querySelectorAll('#canvas video')].find(video => video !== this);
+                globalThis.videoHandoffs.push({
+                    duration: options.duration,
+                    decoded: this.readyState >= 2,
+                    outgoingMuted: outgoing?.muted,
+                    outgoingPaused: outgoing?.paused,
+                });
+                return animate.call(this, keyframes, options);
+            };
+        });
         await settings.locator('#origin').fill('http://127.0.0.1:' + server.address().port);
         await settings.locator('#code').fill('A'.repeat(20));
         await settings.locator('#activate').click();
@@ -372,6 +392,9 @@ test('a closed media connection resumes without replacing the current playlist e
         expect(times.at(-1) - times[0]).toBeGreaterThan(1);
         expect(times.every((time, index) => index === 0 || time >= times[index - 1])).toBe(true);
         await expect.poll(() => firstLoop.evaluate(node => node.isConnected), { timeout: 2500 }).toBe(false);
+        expect(await page.evaluate(() => globalThis.videoHandoffs)).toContainEqual({
+            duration: 250, decoded: true, outgoingMuted: true, outgoingPaused: true,
+        });
         await expect(video).toBeVisible();
         await expect(page.getByAltText('Long Window')).toBeVisible();
         await expect(page.locator('#canvas img')).toHaveAttribute('alt', 'Replacement poster');

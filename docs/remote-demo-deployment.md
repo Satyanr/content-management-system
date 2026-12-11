@@ -2,10 +2,18 @@
 
 This is preparation only. Do not publish an endpoint until the owner authorizes the specific endpoint after the preflight below. Remote-device acceptance is **not yet passed**. Use only synthetic media, a separate demo company, accounts, devices, application key, storage and an empty demo database. Never point these instructions at the primary CMS database or the broken acceptance database account.
 
+## Hosting audit for tester build 2.0.4
+
+The repository inventory covered the tracked source, configuration, deployment files, player, and tests. PHP lint passed. The web archive was checked against its file list and includes the production Vite build. It excludes the workspace `.env`, Git metadata, local database and media, `public/hot`, and the local `public/storage` junction. Preserve those exclusions when preparing another release.
+
+An extracted copy passed a production-mode smoke test with PHP 8.4 and a fresh SQLite database. The checks covered Composer installation, migrations and seeders, configuration, route and Blade caches, administrator provisioning, landing page, login with built assets, disabled registration, and denial of direct storage access. The Company page compile error was corrected. Guzzle was updated to 7.17.4, clearing the Composer advisories reported by the initial audit. The web npm audit and Windows production npm audit reported zero advisories. The full Windows npm audit still reported moderate advisories in installer build tooling.
+
+The target host still needs the HTTPS and reverse proxy checks below. Test actual installer setup, pairing, playback and remote media delivery on a separate Windows device before marking remote acceptance complete.
+
 ## Using the web deployment archive
 
-1. Extract the archive into a fresh application directory and point the web server's document root at its `public/` subdirectory. The archive includes built Vite assets. Run `composer install --no-dev --optimize-autoloader --no-interaction` on the server and use `composer check-platform-reqs --no-dev` to check its PHP version and extensions.
-2. Create a server-specific `.env` from `.env.example` before setting up accounts or running migrations. Apply the production settings below, generate a unique key with `php artisan key:generate`, and run `php artisan migrate --force` on the empty test database. Provision test accounts with unique passwords before opening access. The default `DatabaseSeeder` creates a development account with a known password.
+1. Extract the archive into a fresh application directory and point the web server's document root at its `public/` subdirectory. Deny direct access to `/storage/` in the web server. The archive includes built Vite assets. The lock file supports PHP 8.3–8.5. Run `composer install --no-dev --optimize-autoloader --no-interaction` and `composer check-platform-reqs --no-dev`. Enable the PDO driver for the test database.
+2. Create a server-specific `.env` from `.env.example` before setting up accounts or running migrations. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` to the tester HTTPS origin, `CMS_REGISTRATION_ENABLED=false`, `SESSION_SECURE_COOKIE=true`, and `LOG_LEVEL=warning`. Generate a unique key with `php artisan key:generate`, run `php artisan migrate --seed --force` on the empty test database, then run `php artisan cms:create-admin <email>` and enter a unique password at the prompt. Use that administrator to provision tester accounts with the permissions they need. On a reused database, remove or secure any development account before opening access.
 3. Give the PHP worker write access to `storage/` and `bootstrap/cache/`. Keep uploaded media in Laravel's private storage. Configure the reverse proxy body limit and PHP's `post_max_size` for the intended request size including multipart overhead. To accept a batch of 100 files or a file up to 200 MiB, align `max_file_uploads` and `upload_max_filesize` with those limits. Verify a small video upload and playback through the test origin before raising limits for larger batches.
 
 ## Option 1: Tailscale Funnel (recommended for a short test)
@@ -34,6 +42,8 @@ For a longer independent test, use a separate Always Free eligible VM and isolat
 
 Build the x64 installer in a controlled environment, confirm its version and signing status, and record its digest with `Get-FileHash -Algorithm SHA256 <installer>`. After release approval, upload the verified installer and confirm that the published download returns the same digest. Set `PLAYER_WINDOWS_DOWNLOAD_URL` to the exact HTTPS asset URL and `PLAYER_WINDOWS_DOWNLOAD_SHA256` to its verified digest. Rebuild the Laravel configuration cache and check that the link and checksum on the public page match the release.
 
+The 2.0.4 tester installer includes the Electron runtime. On a Windows x64 tester device, verify the installer against `CMS-Tester-2.0.4-SHA256SUMS.txt` and open CMS Signage Player from the Start menu after setup. Enter the CMS HTTPS origin and the pairing code issued for that display. The tester build is unsigned. Android has a design document and needs a separate implementation and release.
+
 ## Remote-device acceptance checklist
 
 Record date, tester, public origin, CMS commit, Player version, test network/device, result and evidence for each step. Use a device on a genuinely different network (for example, mobile hotspot), not merely a second browser on the host. Avoid recording tokens or activation codes in evidence.
@@ -45,6 +55,7 @@ Record date, tester, public origin, CMS commit, Player version, test network/dev
 - [ ] Assign a playlist without a schedule; verify manifest and assignment apply.
 - [ ] Download synthetic video and image. Verify authenticated private media access and denial without credentials or across company/device scope. Capture status and headers without secrets: a valid `Range: bytes=0-99` yields 206, `Content-Range: bytes 0-99/<size>` and 100 bytes; an unsatisfiable range yields 416 and `Content-Range: bytes */<size>`. Check proxy does not strip Range or alter content.
 - [ ] Play two windows simultaneously; temporarily disconnect the device after media is cached, verify offline playback, then reconnect.
+- [ ] Add two distinct videos to the same Window in one Page. In Studio Preview and on the Player, observe the 250 ms fade between videos and verify that outgoing audio stops at the handoff. Repeat while offline after the Player has cached both videos. A seek, Page change, or switch involving an image uses a direct cut.
 - [ ] Confirm heartbeat and Proof of Play events arrive after reconnect; inspect request sizes, rate limits, timeouts, bandwidth and reverse-proxy headers. Do not log bearer tokens.
 - [ ] Export Proof of Play to XLSX using an authorized account and check its contents. Record any failures and retest after correction.
 

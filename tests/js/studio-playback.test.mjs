@@ -340,3 +340,35 @@ test('device renderer recreates a repeated item for each playback cycle',()=>{
  renderer.render({...snapshot,windows:[{...active,cycle:2}]},{width:1920,height:1080});
  assert.notEqual(renderer.entries.get(1).video,first);assert.equal(first.src,undefined);renderer.destroy();
 });
+
+test('video handoff holds the muted last frame until the next video decodes', () => {
+    const container = new Node();
+    const animation = { cancel() {} };
+    const renderer = new PlaybackRenderer(container, {
+        createElement(tag) {
+            const node = new Node(tag);
+            if (tag === 'video') node.animate = () => animation;
+            return node;
+        },
+    });
+    const active = { zone: zone(1, []), item: video(1, 4, 4), state: 'ready', localTime: 0 };
+    const snapshot = { page: { id: 1 }, state: 'Playing', seekVersion: 0, windows: [active] };
+    const options = { width: 1920, height: 1080, muted: false };
+    renderer.render(snapshot, options);
+    const outgoing = renderer.entries.get(1).video;
+    outgoing.readyState = 2;
+
+    renderer.render({ ...snapshot, windows: [{ ...active, item: video(2, 4, 4) }] }, options);
+    const incoming = renderer.entries.get(1).video;
+    assert.equal(container.children.length, 2);
+    assert.equal(outgoing.paused, true);
+    assert.equal(outgoing.muted, true);
+    assert.equal(incoming.style.opacity, '0');
+    incoming.readyState = 2;
+    incoming.fire('loadeddata');
+    assert.equal(incoming.style.opacity, '1');
+    animation.onfinish();
+    assert.equal(container.children.length, 1);
+    assert.equal(outgoing.src, undefined);
+    renderer.destroy();
+});

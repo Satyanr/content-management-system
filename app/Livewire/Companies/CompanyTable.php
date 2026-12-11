@@ -25,7 +25,12 @@ class CompanyTable extends Component
     public ?string $email = null;
     public ?string $phone = null;
     public bool $is_active = true;
-    public ?string $storageLimitGb = (string) Company::DEFAULT_STORAGE_LIMIT_GB;
+    public ?string $storageLimitGb = null;
+
+    public function mount(): void
+    {
+        $this->storageLimitGb = (string) Company::DEFAULT_STORAGE_LIMIT_GB;
+    }
 
     public function updatingSearch(): void
     {
@@ -41,11 +46,11 @@ class CompanyTable extends Component
             'email',
             'phone',
             'is_active',
-            'storageLimitGb',
             'isEdit',
         ]);
 
         $this->is_active = true;
+        $this->storageLimitGb = (string) Company::DEFAULT_STORAGE_LIMIT_GB;
         $this->resetValidation();
     }
 

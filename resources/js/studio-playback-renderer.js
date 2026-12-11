@@ -40,6 +40,7 @@ export class PlaybackRenderer {
     }
     render(snapshot,{width,height,muted=true,volume=1,audioVersion=0}={}) {
         if(this.dead)return;
+        const previous=this.snapshot;
         this.options={width,height,muted,volume,audioVersion};this.snapshot=snapshot;
         if(this.pageId!==snapshot.page?.id){this.clear();this.pageId=snapshot.page?.id;}
         this.container.style.backgroundColor=snapshot.page?.background || '#000000';
@@ -48,7 +49,21 @@ export class PlaybackRenderer {
             const zone=active.zone;keep.add(zone.id);
             let entry=this.entries.get(zone.id);
             const key=active.item?.type==='video' && this.restartOnCycle ? `${active.item.id}:${active.cycle}` : active.item?.id ?? active.state;
-            if(!entry || entry.key!==key){if(entry)this.release(entry);entry=this.create(active,key);this.entries.set(zone.id,entry);}
+            if(!entry || entry.key!==key){
+                const outgoing=entry;
+                entry=this.create(active,key);
+                this.entries.set(zone.id,entry);
+                if(outgoing){
+                    if(previous?.state==='Playing' && snapshot.state==='Playing'
+                        && previous.seekVersion===snapshot.seekVersion
+                        && outgoing.active.item?.id!==active.item?.id
+                        && outgoing.video?.readyState>=2 && !outgoing.failed
+                        && entry.video && typeof entry.node.animate==='function'
+                        && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+                        this.fade(entry,outgoing);
+                    } else this.release(outgoing);
+                }
+            }
             Object.assign(entry.box.style,{position:'absolute',left:100*zone.x/width+'%',top:100*zone.y/height+'%',width:100*zone.width/width+'%',height:100*zone.height/height+'%',zIndex:zone.z_index,overflow:'hidden'});
             entry.active=active;
             if(entry.node)Object.assign(entry.node.style,{width:'100%',height:'100%',...mediaTransformStyle(active.item?.mediaTransform,zone.fit_mode)});
@@ -56,6 +71,36 @@ export class PlaybackRenderer {
             if(entry.video)this.align(entry);
         }
         for(const [id,entry] of this.entries)if(!keep.has(id)){this.release(entry);this.entries.delete(id);}
+    }
+    fade(entry,outgoing) {
+        this.finishFade(outgoing);
+        clearTimeout(outgoing.timer);
+        this.seekingEntries.delete(outgoing);
+        this.onSeeking(this.seekingEntries.size>0);
+        outgoing.video.muted=true;
+        outgoing.video.pause();
+        entry.outgoing=outgoing;
+        entry.node.style.opacity='0';
+        entry.fadeTimer=setTimeout(()=>this.finishFade(entry),1000);
+        entry.startFade=()=>{
+            if(!this.current(entry) || !entry.outgoing)return;
+            entry.startFade=null;
+            entry.node.style.opacity='1';
+            entry.animation=entry.node.animate([{opacity:0},{opacity:1}],{duration:250,easing:'ease-out'});
+            entry.animation.onfinish=()=>this.finishFade(entry);
+        };
+        if(entry.video.readyState>=2)entry.startFade();
+    }
+    finishFade(entry) {
+        if(!entry.outgoing)return;
+        const outgoing=entry.outgoing;
+        entry.outgoing=null;
+        entry.startFade=null;
+        clearTimeout(entry.fadeTimer);
+        entry.animation?.cancel();
+        entry.animation=null;
+        entry.node.style.opacity='';
+        this.release(outgoing);
     }
     current(entry) {return !this.dead && this.entries.get(entry.zoneId)===entry;}
     create(active,key) {
@@ -74,7 +119,7 @@ export class PlaybackRenderer {
         if(item.type==='video') {
             entry.video=node;node.preload='auto';node.playsInline=true;
             listen('loadedmetadata',()=>{if(this.current(entry)){diagnostic('loadedmetadata');this.align(entry,true);}});
-            listen('loadeddata',()=>{if(this.current(entry)){diagnostic('loadeddata');clearTimeout(entry.timer);}});
+            listen('loadeddata',()=>{if(this.current(entry)){diagnostic('loadeddata');clearTimeout(entry.timer);entry.startFade?.();}});
             listen('stalled',()=>{if(this.current(entry))diagnostic('stalled');});
             listen('waiting',()=>{if(this.current(entry))diagnostic('waiting');});
             listen('seeking',()=>{if(this.current(entry)){this.seekingEntries.add(entry);this.onSeeking(true);}});
@@ -86,6 +131,7 @@ export class PlaybackRenderer {
     }
     fail(entry,message) {
         if(entry.failed)return;entry.failed=true;clearTimeout(entry.timer);
+        this.finishFade(entry);
         this.seekingEntries.delete(entry);this.onSeeking(this.seekingEntries.size>0);
         for(const [name,callback]of entry.listeners)entry.node?.removeEventListener(name,callback);
         entry.listeners=[];
@@ -125,6 +171,7 @@ export class PlaybackRenderer {
         } else {video.pause();entry.attempt=-1;}
     }
     release(entry) {
+        this.finishFade(entry);
         this.seekingEntries.delete(entry);this.onSeeking(this.seekingEntries.size>0);
         clearTimeout(entry.timer);
         for(const [name,callback]of entry.listeners)entry.node?.removeEventListener(name,callback);

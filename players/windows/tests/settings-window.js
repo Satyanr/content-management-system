@@ -1,5 +1,9 @@
-export async function settingsPage(application) {
-    const url = 'signage://app/settings.html';
+export function settingsPage(application) {
+    return playerPage(application, 'settings.html');
+}
+
+export async function playerPage(application, file) {
+    const url = 'signage://app/' + file;
     const pages = application.windows();
     const loaded = pages.find(page => page.url() === url);
     if (loaded) return loaded;
