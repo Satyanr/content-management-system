@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile, writeFile, stat } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, symlink, writeFile, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
@@ -206,6 +206,26 @@ test('custom media protocol rejects traversal and unrelated hashes and serves bo
     for (const url of ['signage-media://cache/../../credentials.bin', 'file:///secret', 'signage-media://cache/' + hash + '?path=x']) assert.equal(mediaHash(url), null);
     const response = await mediaResponse(new Request('signage-media://cache/' + hash, { headers: { range: 'bytes=2-5' } }), runtime); assert.equal(response.status, 206); assert.equal(await response.text(), bytes.subarray(2, 6).toString());
     runtime.blocked = true; assert.equal((await mediaResponse(new Request('signage-media://cache/' + hash), runtime)).status, 404);
+});
+
+test('serves media through a canonicalized profile path and rejects redirected blob directories', async t => {
+    const { root } = await fixture(t);
+    const profileAlias = path.join(root, 'profile-alias');
+    const makeDirectoryLink = (target, link) => symlink(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+    await makeDirectoryLink(root, profileAlias);
+    const store = new ContentStore(path.join(profileAlias, 'range-cache'));
+    await store.init();
+    await writeFile(store.blob(hash), bytes);
+
+    const request = new Request('signage-media://cache/' + hash, { headers: { range: 'bytes=2-5' } });
+    const runtime = { store, blocked: false, syncer: { active: manifest() } };
+    const response = await mediaResponse(request, runtime);
+    assert.equal(response.status, 206);
+    assert.equal(await response.text(), bytes.subarray(2, 6).toString());
+
+    await makeDirectoryLink(path.dirname(store.blob(hash)), path.join(root, 'linked-blobs'));
+    const redirectedStore = { blob: () => path.join(root, 'linked-blobs', hash) };
+    assert.equal((await mediaResponse(request, { ...runtime, store: redirectedStore })).status, 404);
 });
 
 test('401 stops credentials, retry jitter is bounded, and outage recovery is possible', async () => {

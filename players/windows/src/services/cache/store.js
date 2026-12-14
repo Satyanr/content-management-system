@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, rm, stat, statfs, open } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, statfs, open } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -9,7 +9,14 @@ export class ContentStore {
     constructor(root, { maxBytes = 10 * 1024 ** 3 } = {}) { this.root = root; this.maxBytes = maxBytes; }
     blob(hash, partial = false) { if (!hashPattern.test(hash)) throw new Error('cache_hash_invalid'); return path.join(this.root, 'blobs', hash + (partial ? '.part' : '')); }
     package(revision) { if (!hashPattern.test(revision)) throw new Error('cache_revision_invalid'); return path.join(this.root, 'packages', revision + '.json'); }
-    async init() { await mkdir(path.join(this.root, 'blobs'), { recursive: true }); await mkdir(path.join(this.root, 'packages'), { recursive: true }); }
+    async init() {
+        await mkdir(this.root, { recursive: true });
+        if (!(await lstat(this.root)).isDirectory()) throw new Error('cache_root_invalid');
+        // Windows profiles can be reached through an alias or a differently cased path.
+        this.root = await realpath(this.root);
+        await mkdir(path.join(this.root, 'blobs'), { recursive: true });
+        await mkdir(path.join(this.root, 'packages'), { recursive: true });
+    }
     async verified(asset) {
         try { return (await stat(this.blob(asset.checksum.value))).size === asset.size && await digest(this.blob(asset.checksum.value)) === asset.checksum.value; } catch { return false; }
     }
