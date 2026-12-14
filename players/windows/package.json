@@ -23,7 +23,7 @@
   "devDependencies": {
     "@playwright/test": "^1.58.0",
     "electron": "45.7.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "27.0.0-alpha.17"
   },
   "build": {
     "appId": "id.cms.signage.player",
