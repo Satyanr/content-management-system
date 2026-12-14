@@ -11,7 +11,7 @@
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^3.6.4",
         "livewire/volt": "^1.7.0",
-        "openspout/openspout": "~4.32.0",
+        "openspout/openspout": "~5.15.4",
         "pragmarx/google2fa": "~9.0.0",
         "spatie/laravel-permission": "^8.1"
     },
